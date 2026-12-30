@@ -1,0 +1,38 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>彩栈花园 · 经济模拟</title><style>body{font:16px/1.7 system-ui;margin:auto;max-width:970px;padding:3%;color:#173e39;background:#f3f7f5}section{background:white;padding:18px;margin:12px 0;border-radius:16px;overflow:auto}input{width:68px;padding:7px;border:1px solid #bbcfc9;border-radius:7px;font:inherit}table{width:100%;text-align:left;border-collapse:collapse}td,th{padding:7px;border-bottom:1px solid #ddd;white-space:nowrap}button{background:#176858;color:white;padding:10px;border:none;border-radius:8px;cursor:pointer}#sum{font-size:20px;font-weight:bold}label{display:inline-block;margin:5px}small{color:#49625e}</style>
+<h1>05　金币经济与道具数值模拟表</h1><section>每行模拟一次成功通关。先使用道具，再发放首通奖，挑战加成可以叠加。基础测试不含广告、重开和付费。所有金币数为原创调优初值。
+<div id="base"></div><table><thead><tr><th>道具</th><th>解锁关</th><th>赠送库存</th><th>单价</th><th>单局上限</th><th>每隔几关用一次</th></tr></thead><tbody id="items"></tbody></table>
+<p>最右一列填 0 表示不用。否则从解锁关起，每隔指定关数尝试一次。若同关多项需求，按表中顺序结算。上限为 0 表示关闭。单轮每种最多模拟一次，按假定已满足作用条件计算。</p>
+<button onclick="scenario(0)">无消耗</button> <button onclick="scenario(1)">常规消耗</button> <button onclick="scenario(2)">高消耗</button> <button onclick="location.reload()">恢复默认参数</button></section>
+<section><div id="sum"></div><p id="hint"></p><button id="save">导出逐关 CSV</button> <button id="cfg">导出经济参数 JSON</button>
+<p><small>JSON 仅供调参，将对应值应用到制作工具，再导出主线。模拟不直接改游戏文件。若玩家频繁缺币，先检查首次缺币关和加列消耗。长期积累过多时先降低首通奖或增加可选装饰消费，再复查新手体验。</small></p>
+<div style="max-height:490px;overflow:auto"><table id="log"></table></div></section>
+<section><h2>道具实现与验收</h2>
+<p>开档只赠送一次。库存先用，金币不足不允许负数。操作前依次校验未结算、解锁、单局用量、作用对象和余额。确认扣金币时明示价格。业务效果成功后原子扣款并标记 assisted。任何失败不扣费。</p>
+<ul><li>撤回恢复上一有效移动前的列、障碍、收集数、补给游标和步数。无历史禁用，不返还其他道具。</li><li>提示从当前局面重新求解，展示首步，不移动。超时或无路径不扣费。</li><li>加列在右侧增加容量 h 的空列，清空撤回栈，同局最多一次，重开消失。</li><li>透视从左至右找到第一条有暗块的列，翻开其中最高的暗块。无暗块时禁用。成功清空撤回栈。</li></ul>
+<p>初始库存、余额与本局用量分别存储。重开清除本局用量，已用库存和金币不退。缺币时始终允许免费重开。商业版额外奖励按第 04 份文档单独记账。</p></section>
+<script>
+const $=id=>document.getElementById(id),names=['撤回','提示','加列','透视'],keys=['undo','hint','extra','reveal']
+function box(id,x){return '<input type="number" min="0" id="'+id+'" value="'+x+'">'}
+$('base').innerHTML=['关数','起始币','首通奖','挑战加成','挑战周期'].map((v,i)=>'<label>'+v+' '+box('b'+i,[1000,240,35,20,5][i])+'</label>').join('')
+$('items').innerHTML=[[2,3,45,4,8],[3,2,60,3,6],[5,1,180,1,15],[7,2,40,3,10]].map((a,i)=>'<tr><th>'+names[i]+'</th>'+a.map((x,j)=>'<td>'+box('p'+i+j,x)+'</td>').join('')+'</tr>').join('')
+function val(id,min=0,max=100000){let e=$(id),v=e.valueAsNumber;if(!Number.isInteger(v)||v<min||v>max)throw Error('请填写 '+min+' 至 '+max+' 的整数，检查 '+id);return v}
+function download(name,data){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+function scenario(i){[[0,0,0,0],[8,6,15,10],[3,2,4,5]][i].forEach((v,j)=>$('p'+j+'4').value=v);run()}
+function run(){
+try{
+let n=val('b0',1,1000),coins=val('b1'),win=val('b2'),peakExtra=val('b3'),period=val('b4',3,20)
+let props={},cash=coins,spent=0,miss=0,first=0,rows=[['关号','期初','库存消耗','金币购买','未满足','支出','首通收入','期末']]
+let a=keys.map((k,i)=>{let v=j=>'p'+i+j;props[k]={unlock:val(v(0),1,10000),stock:val(v(1),0,99),price:val(v(2),0,99999),limit:val(v(3),0,i===2?1:99)};return {...props[k],interval:val(v(4))}})
+for(let j=1;j<=n;j++){let old=cash,free=[],buy=[],lack=[]
+a.forEach((x,i)=>{if(!x.limit||!x.interval||j<x.unlock||(j-x.unlock)%x.interval)return
+if(x.stock){x.stock--;free.push(names[i])}else if(cash>=x.price){cash-=x.price;spent+=x.price;buy.push(names[i])}else{lack.push(names[i]);miss++;first=first||j}})
+let reward=win+(j%period===0?peakExtra:0);rows.push([j,old,free.join('、'),buy.join('、'),lack.join('、'),old-cash,reward,cash+reward]);cash+=reward}
+$('sum').textContent='期末 '+cash+'　支出 '+spent+'　未满足 '+miss+' 次'
+$('hint').textContent=(first?'首次缺币在第 '+first+' 关。':'没有发生缺币。')+' 剩余库存 '+a.map((x,i)=>names[i]+x.stock).join('、')
+$('log').innerHTML=rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')
+$('save').disabled=$('cfg').disabled=false
+$('save').onclick=()=>download('economy.csv','\uFEFF'+rows.map(a=>a.join(',')).join('\n'))
+$('cfg').onclick=()=>download('economy.json',JSON.stringify({coins,win,peakExtra,props,rhythm:{period}},null,2))
+}catch(e){$('sum').textContent=e.message;$('hint').textContent='';$('log').innerHTML='';$('save').disabled=$('cfg').disabled=true}}
+document.addEventListener('input',run);run()
+</script></html>
