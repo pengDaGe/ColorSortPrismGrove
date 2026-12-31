@@ -4,11 +4,19 @@
 - [x] 确认原始工程 Git 基线 47e7255、V2 发行数据、英文默认、海外发行范围。
 - [x] 12 关验收。Unity 6000.7.1f1 批模式编译通过。编辑器测试在 Play 场景向输入处理函数交替发送点选和拖动，共 141 步，按结果按钮进入第 12 关末尾，余额 700。覆盖第 12 关冰封、补给、跨补给撤回，重开、掉档、存档恢复、损坏回退及结算防重。尚未在物理触摸屏验证。
 - [x] 英文 HUD、独立玻璃片和温室背景、离线提示、四种道具、挑战奖励。第一阶段合并为一个 Play 场景和多个面板，避免切换场景丢失局内状态。
-- [ ] 通过首批验收后，切换为读取全部主线。复核全部变体、无道具连续通关、边界与包内容。
-- [ ] iOS 导出与真机验收。不得提交开发者账户和签名材料。
+- [x] 通过首批提交 0f29c56 后解除 12 关限制。原始验证器覆盖全部 3,000 个棋盘 51,447 步。动态分档连续无道具通关 1,000 关共 21,308 步，余额 39,240，终点不进入第 1,001 关。
+- [x] Mac 试玩版已构建并启动。本机成功生成离线存档。Unity 已导出 Xcode 工程并通过通用 iPhone Debug 无签名编译，主程序最低 iOS 16.0，SDK 27.3，iPhone 竖屏。两个平台构建报告均包含一份 Campaign，未见测试包或答案。
+- [ ] 未进行 iPhone 签名安装、实机触摸验证或商店送审。不得提交开发者账户和签名材料。
+
+## 验证入口
+- 关闭编辑器后在项目根目录运行 unity run Unity -- -nographics -executeMethod Garden.BuildGarden.Full 。预期日志有 GARDEN_OK、SESSION_OK、INPUT_ROUTE_OK、GARDEN_UI_OK、GARDEN_RELEASE_DATA_OK。输入为合成按下、拖动、抬起事件，不代替系统触控测试。Editor 校验从项目外层读取 Tests/paths.tsv，正式游戏只读 Resources/Campaign。
+- 构建 Mac 与 iOS 分别使用 unity build Unity --target StandaloneOSX --execute-method Garden.BuildGarden.BuildMac 和 unity build Unity --target iOS --execute-method Garden.BuildGarden.BuildIOS。先备份需要保留的本地 Builds 产物与 Xcode 设置。
+- Tools/DrawGarden.cjs 是原创图形绘制源，依赖本地 Playwright 和 Chrome。美术已入库，正常开发无需运行生成器。首版使用 UGUI 和 Unity 内置英文字体，不依赖外部字库。
 
 ## 后续事项
 - [ ] 审核正式产品名称、发行主体、Bundle ID、签名和 App Store Connect 地区。
 - [ ] 在真机复核安全区、系统中断、性能、触感与 VoiceOver。
+- [ ] 将暂用的 Prism Grove Studio 和 com.pengdage.prismgrove 换成发行方确认的信息，复核图标压缩质量。Xcode 构建中 Unity IL2CPP 子步骤传入 -mios-version-min=11.0 并出现 libc++ 警告，最终程序经 vtool 确认为 16.0。发布前复核 Release 构建。
+- [ ] 补齐章节收藏画廊、音效、完整设置及隐私支持入口，逐机验证动效与后台恢复。提示计算超时不判负。当前首测不包含支付、广告、联网统计或云同步。
 - [ ] 首测后以真实数据复核经济及 DDA。广告和远程配置保持关闭。
 

@@ -78,7 +78,6 @@ namespace Garden
 
     public sealed class GroveSession
     {
-        public const int StageLimit = 12;
         readonly Campaign data;
         readonly SaveStore store;
         public int Total { get; }
@@ -111,7 +110,7 @@ namespace Garden
         public GroveSession(Campaign campaign, SaveStore save=null)
         {
             data=campaign; store=save;
-            Total=Math.Min(data.stages.Length,StageLimit);
+            Total=data.stages.Length;
             State=store?.Load(Valid);
             if(State!=null)return;
             var p=Rules.props;

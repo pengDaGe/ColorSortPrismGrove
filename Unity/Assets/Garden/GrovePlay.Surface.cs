@@ -49,8 +49,8 @@ namespace Garden
             Face(R(278,16,98,36),Pine);
             ui.ImageAt("coin",R(283,21,26,26),Gold);
             Text(S.coins.ToString(),R(310,16,62,36),17,Cream);
-            Text("P R I S M   G R O V E",R(74,6,195,20),12,Pine);
-            Text("Level "+S.stage,R(65,21,218,40),31,Pine);
+            Text("P R I S M   G R O V E",R(85,6,190,20),12,Pine);
+            Text("Level "+S.stage,R(77,21,206,40),31,Pine);
             var peak=S.stage%session.Rules.rhythm.period==0;
             Face(R(60,65,270,64),Cream);
             Text(peak?"CHALLENGE":"COLLECT",R(68,71,120,24),13,peak?Wood:Muted);
