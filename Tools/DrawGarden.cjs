@@ -1,0 +1,80 @@
+// Original stained-glass motifs. Production uses only the rendered textures.
+const {chromium}=require("playwright"),fs=require("fs")
+const folder="Unity/Assets/Garden/Resources/Glass"
+const gradient=(id,a,b)=>'<linearGradient id="'+id+'" x2="0" y2="1"><stop stop-color="#'+a+'"/><stop offset="1" stop-color="#'+b+'"/></linearGradient>'
+const path=(d,f,more='')=>'<path d="'+d+'" fill="'+f+'" '+more+'/>'
+const stroke=(d,c,w)=>path(d,'none','stroke="'+c+'" stroke-width="'+w+'" stroke-linejoin="round" stroke-linecap="round"')
+const circle=(x,y,r,c)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'"/>'
+const rect=(x,y,w,h,r,f)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+f+'"/>'
+const g=(t,s)=>'<g transform="'+t+'">'+s+'</g>'
+function flower(x,y,r,c){
+ let petals=''
+ for(let i=0;i<5;i++)petals+=g('rotate('+i*72+')',circle(0,-.55,.43,c))
+ return g('translate('+x+' '+y+') scale('+r+')',petals+circle(0,0,.36,'#ffc854')+circle(-.08,-.1,.12,'#fff4bf'))
+}
+function branch(x,y,len,angle,col){
+ let s=stroke('M0 0 Q-36 -70 0 -150',col,4)
+ for(let i=0;i<8;i++){
+  let d=i%2===0?1:-1
+  s+=g('translate('+(-14*Math.sin(i/8*Math.PI))+' '+(-10-i*18)+') scale('+d+' 1) rotate('+(-20+i*3)+')',path('M0 0 Q32 -43 59 -23 Q40 10 0 0',col)+stroke('M2 -2 L37 -18','#fff2bd44',2))
+ }
+ return g('translate('+x+' '+y+') rotate('+angle+') scale('+len/150+')',s)
+}
+function garden(){
+ let s='<defs>'+gradient('sky','65cfc6','fff2bd')+gradient('ground','fef6cf','e1edcb')+gradient('wood','edb574','af6036')+'</defs>'
+ s+=rect(0,0,420,900,0,'url(#sky)')+circle(210,210,117,'#fff5bc44')+circle(210,210,85,'#fffbd277')
+ for(let i=0;i<2;i++){
+ let t=path('M-5 198 Q20 165 52 180 Q110 125 143 189 Q191 189 194 207 L-5 220Z','#fff9dcad')
+ t+=path('M0 380V246 Q68 189 116 249 Q172 203 261 263 V387Z','#82c69e')
+ t+=path('M0 254Q65 241 113 300 Q176 269 280 314V410H0Z','#449b85')
+ s+=i?g('translate(420 12) scale(-1 1)',t):t
+ }
+ s+=rect(-10,335,440,580,0,'url(#ground)')
+ for(let i of [0,1]){
+ let t=stroke('M15 718 V327 Q17 114 210 40 M0 165L210 40 M0 134 H209 M79 216V0 M185 168L50 0','#237a7355',7)
+ t+=stroke('M17 718 V327 Q19 114 210 40 M0 136 H209 M81 216V0','#f8fff6a6',2)
+ t+=branch(-14,253,154,7,'#2c8868')+branch(-24,241,137,38,'#459964')+branch(0,12,124,117,'#19786b')+branch(-14,8,180,78,'#32865b')
+ t+=flower(39,52,15,'#ffe294')+flower(54,30,11,'#fff1cc')+flower(17,93,10,'#ffac85')
+ t+=branch(0,732,143,5,'#539674')+branch(-20,730,117,47,'#84ad65')+flower(24,675,12,'#f78e6a')
+ s+=i?g('translate(420 0) scale(-1 1)',t):t
+ }
+ s+=rect(0,720,420,190,0,'#19655c')+rect(0,718,420,24,3,'url(#wood)')+rect(0,718,420,4,2,'#ffe2a6')
+ for(let i=0;i<7;i++)s+=branch(i*77,930,120,i*11-35,'#10554f')
+ return s
+}
+const glyphs=[
+ circle(50,50,22,'white'),
+ path('M50 20L77 50 50 80 23 50Z','white'),
+ path('M50 21L78 73H22Z','white'),
+ path('M50 19L59 40 82 42 65 58 70 80 50 68 30 80 35 58 18 42 41 40Z','white'),
+ rect(27,27,46,46,7,'white'),
+ path('M50 77Q14 54 24 34Q33 18 50 34Q67 18 76 34Q86 54 50 77','white'),
+ path('M40 22H60V40H78V60H60V78H40V60H22V40H40Z','white'),
+ path('M60 21A30 30 0 1 0 79 62Q34 71 60 21','white'),
+ stroke('M32 37C32 15 72 17 69 38Q68 48 51 55V59','white',10)+circle(51,74,6,'white')
+]
+const inks=['0b8875','df623c','4d73ca','df9620','945cc4','c65088','589334','445163','637e8d']
+function tile(i){
+ let s=rect(1,2,98,96,24,'#'+inks[i])+rect(1,1,98,97,24,'#0004')+rect(3,2,94,88,22,'#'+inks[i])
+ s+=path('M8 19L22 8H79L94 21L76 37L23 32Z','#ffffff34')+path('M4 28L24 47L4 69Z M96 23L78 52L96 77Z','#ffffff26')
+ s+=path('M9 75L38 68L72 54L94 76L81 87H23Z','#0001')+stroke('M10 30 Q10 10 29 10 H60','#ffffff9a',4)
+ s+=g('translate(0 4) scale(1 .99)','<g opacity=".24" style="filter:brightness(0)">'+glyphs[i]+'</g>')+glyphs[i]
+ return s
+}
+const icons={undo:'M37 39L17 24 37 9M20 24H57C95 24 95 79 57 79H32',hint:'M38 68Q38 58 27 46A27 27 0 1 1 73 46Q62 58 62 68ZM41 81H59M47 91H53',extra:'M16 17V71Q16 84 30 84H70Q84 84 84 71V17M50 22V65M29 43H71',reveal:'M8 50Q50 -5 92 50Q50 105 8 50ZM65 50A15 15 0 1 1 35 50A15 15 0 1 1 65 50',pause:'M35 23V77M65 23V77',reset:'M28 28A33 33 0 1 1 19 60M26 9L24 34 49 32',down:'M50 10V86M20 56L50 86 80 56',coin:'M52 20L60 39 81 45 64 59 65 79 50 67 30 77 34 56 19 42 40 39Z'}
+;(async()=>{
+ fs.mkdirSync(folder,{recursive:true})
+ const browser=await chromium.launch({executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true})
+ const page=await browser.newPage()
+ async function draw(name,svg,w=100,h=100,scale=2){
+  await page.setViewportSize({width:w*scale,height:h*scale})
+  await page.setContent('<style>body{margin:0}</style><svg width="100%" height="100%" viewBox="0 0 '+w+' '+h+'" xmlns="http://www.w3.org/2000/svg">'+svg+'</svg>')
+  await page.screenshot({path:folder+'/'+name+'.png',omitBackground:true})
+ }
+ await draw('Garden',garden(),420,900,3)
+ await draw('Panel',rect(0,0,100,100,26,'white'))
+ for(let i=0;i<9;i++)await draw('Tile'+i,tile(i))
+ for(let [name,d] of Object.entries(icons))await draw(name,stroke(d,'white',name==='pause'?16:8))
+ await draw('Brand',rect(0,0,100,100,0,'#13554c')+circle(50,50,44,'#f6ca76')+circle(50,50,41,'#fff3da')+g('translate(17 17) scale(.66)',flower(50,50,53,'#ec714f')+path('M50 15L73 50L50 85L27 50Z','#fff5be')+path('M50 15V85L27 50Z','#17aa96')),100,100,11)
+ await browser.close()
+})().catch(e=>{console.error(e);process.exit(1)})

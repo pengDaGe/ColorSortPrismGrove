@@ -1,0 +1,85 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Garden
+{
+    // A small retained pool. All layout is relative to the phone safe area, top left.
+    internal sealed class GlassCanvas
+    {
+        readonly RectTransform root;
+        readonly List<Image> images = new List<Image>();
+        readonly List<Text> labels = new List<Text>();
+        readonly Dictionary<string,Sprite> sprites = new Dictionary<string,Sprite>();
+        readonly Font font;
+        readonly Canvas canvas;
+        int imageCount, textCount;
+        Rect safe;
+        float scale;
+        public float Height { get; private set; }
+        public Rect Full {get;private set;}
+        public const float Width=390;
+        public GlassCanvas(Transform parent,Camera camera)
+        {
+            var go=new GameObject("Prism Grove",typeof(RectTransform),typeof(Canvas));
+            go.transform.SetParent(parent,false);
+            root=go.GetComponent<RectTransform>();
+            canvas=go.GetComponent<Canvas>();
+            canvas.renderMode=RenderMode.ScreenSpaceCamera;
+            canvas.worldCamera=camera;canvas.planeDistance=1;
+            font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        }
+        public void Layout(Rect safeArea,int width,int height)
+        {
+            safe=safeArea;
+            scale=Mathf.Min(safe.width/Width,safe.height/650);
+            Height=Mathf.Min(safe.height/scale,890);
+            safe.x+=(safe.width-Width*scale)/2;
+            safe.y+=(safe.height-Height*scale)/2;
+            safe.height=Height*scale;
+            Full=new Rect(-safe.x/scale,(safe.yMax-height)/scale,width/scale,height/scale);
+            canvas.scaleFactor=scale;
+        }
+        public Vector2 Local(Vector2 p)=>new Vector2((p.x-safe.x)/scale,(safe.yMax-p.y)/scale);
+        public void Begin(){ imageCount=0;textCount=0; }
+        public void End(){
+            for(int i=imageCount;i<images.Count;i++)images[i].gameObject.SetActive(false);
+            for(int i=textCount;i<labels.Count;i++)labels[i].gameObject.SetActive(false);
+        }
+        T Item<T>(List<T> pool,int index,Rect rect,Color color) where T:Graphic
+        {
+            if(index==pool.Count){
+                var o=new GameObject(typeof(T).Name,typeof(RectTransform),typeof(T));
+                o.transform.SetParent(root,false);
+                var g=o.GetComponent<T>();g.raycastTarget=false;pool.Add(g);
+                g.rectTransform.anchorMin=g.rectTransform.anchorMax=g.rectTransform.pivot=Vector2.up;
+            }
+            var el=pool[index];el.gameObject.SetActive(true);el.color=color;
+            var tr=el.rectTransform;tr.SetAsLastSibling();
+            tr.anchoredPosition=new Vector2(rect.x-Full.x,Full.y-rect.y);
+            tr.sizeDelta=rect.size;
+            return el;
+        }
+        public void ImageAt(string name,Rect rect,Color color)
+        {
+            if(!sprites.TryGetValue(name,out var sprite)){
+                var tex=Resources.Load<Texture2D>("Glass/"+name);
+                var border=name=="Panel"?Vector4.one*51:Vector4.zero;
+                sprite=Sprite.Create(tex,new Rect(0,0,tex.width,tex.height),new Vector2(.5f,.5f),100,0,SpriteMeshType.FullRect,border);
+                sprites[name]=sprite;
+            }
+            var im=Item(images,imageCount++,rect,color);
+            im.sprite=sprite;im.type=name=="Panel"?Image.Type.Sliced:Image.Type.Simple;
+            im.pixelsPerUnitMultiplier=6;
+        }
+        public void Label(string text,Rect rect,int size,Color color,bool bold=true,TextAnchor align=TextAnchor.MiddleCenter)
+        {
+            var l=Item(labels,textCount++,rect,color);
+            l.font=font;l.fontStyle=bold?FontStyle.Bold:FontStyle.Normal;
+            l.fontSize=size;l.alignment=align;l.supportRichText=false;
+            l.horizontalOverflow=HorizontalWrapMode.Wrap;l.verticalOverflow=VerticalWrapMode.Overflow;
+            l.text=text;
+        }
+        public void Dispose(){foreach(var s in sprites.Values)Object.Destroy(s);}
+    }
+}

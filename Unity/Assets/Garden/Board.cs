@@ -13,7 +13,12 @@ namespace Garden {
  public int moves,done,i;
  public Board(Level l){ b=(string[])l.b.Clone(); t=(string[])l.t.Clone(); }
  public bool Won(Level l)=>done==l.k+l.q.Length && i==l.q.Length && Array.TrueForAll(b,string.IsNullOrEmpty);
- public int Move(Level l,int from,int to){
+ public Board Copy(){
+  var copy=(Board)MemberwiseClone();
+  copy.b=(string[])b.Clone();copy.t=(string[])t.Clone();
+  return copy;
+ }
+ public int Amount(Level l,int from,int to){
   if(from==to||(uint)from>=b.Length||(uint)to>=b.Length||t[to]!=""||t[from]=="I"||t[from]=="L")return 0;
   var s=b[from];var d=b[to];
   if(s.Length==0||d.Length>=l.h)return 0;
@@ -21,6 +26,16 @@ namespace Garden {
   if(d.Length>0&&d[d.Length-1]!=c)return 0;
   int n=1;
   while(n<s.Length&&n+d.Length<l.h&&s[s.Length-n-1]==c)n++;
+  return n;
+ }
+ public bool HasMove(Level l){
+  for(int a=0;a<b.Length;a++)for(int j=0;j<b.Length;j++)if(Amount(l,a,j)>0)return true;
+  return false;
+ }
+ public int Move(Level l,int from,int to){
+  int n=Amount(l,from,to);
+  if(n==0)return 0;
+  var s=b[from];var d=b[to];char c=s[s.Length-1];
   s=s.Substring(0,s.Length-n);d+=new string(c,n);moves++;
   if(s.Length>0&&s[s.Length-1]>='a')s=s.Substring(0,s.Length-1)+(char)('0'+s[s.Length-1]-'a');
   b[from]=s;

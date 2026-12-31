@@ -4,5 +4,8 @@
 EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
-  m_Scenes: []
+  m_Scenes:
+  - enabled: 1
+    path: Assets/Garden/Play.unity
+    guid: 7e50ecb34b7864c948ec37407b0b766f
   m_configObjects: {}
