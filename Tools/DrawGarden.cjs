@@ -1,5 +1,5 @@
 // Original stained-glass motifs. Production uses only the rendered textures.
-const {chromium}=require("playwright"),fs=require("fs")
+const sharp=require("sharp"),fs=require("fs")
 const folder="Unity/Assets/Garden/Resources/Glass"
 const gradient=(id,a,b)=>'<linearGradient id="'+id+'" x2="0" y2="1"><stop stop-color="#'+a+'"/><stop offset="1" stop-color="#'+b+'"/></linearGradient>'
 const path=(d,f,more='')=>'<path d="'+d+'" fill="'+f+'" '+more+'/>'
@@ -55,26 +55,42 @@ const glyphs=[
 ]
 const inks=['0b8875','df623c','4d73ca','df9620','945cc4','c65088','589334','445163','637e8d']
 function tile(i){
- let s=rect(1,2,98,96,24,'#'+inks[i])+rect(1,1,98,97,24,'#0004')+rect(3,2,94,88,22,'#'+inks[i])
- s+=path('M8 19L22 8H79L94 21L76 37L23 32Z','#ffffff34')+path('M4 28L24 47L4 69Z M96 23L78 52L96 77Z','#ffffff26')
- s+=path('M9 75L38 68L72 54L94 76L81 87H23Z','#0001')+stroke('M10 30 Q10 10 29 10 H60','#ffffff9a',4)
- s+=g('translate(0 4) scale(1 .99)','<g opacity=".24" style="filter:brightness(0)">'+glyphs[i]+'</g>')+glyphs[i]
+ let s='<defs><linearGradient id="glass" x2=".3" y2="1"><stop stop-color="#fff" stop-opacity=".65"/><stop offset=".3" stop-color="#fff" stop-opacity=".06"/><stop offset=".7" stop-color="#102442" stop-opacity=".17"/><stop offset="1" stop-color="#fff" stop-opacity=".4"/></linearGradient></defs>'
+ s+=rect(1,3,98,96,25,'#'+inks[i])+rect(1,3,98,96,25,'#06133861')+rect(2,1,96,92,24,'#'+inks[i])+rect(3,2,94,90,23,'url(#glass)')
+ s+=path('M6 35L20 11Q34 2 78 9L93 21L62 34L12 59Z','#ffffff3c')+path('M5 31L20 51L6 74Z M95 22L77 57L94 78Z','#ffffff39')
+ s+=path('M8 77L36 73L85 53L93 74L80 86H22Z','#ffffff23')+stroke('M10 31Q10 10 31 10H62','#ffffffcc',4)
+ s+=stroke('M33 86H71Q88 84 89 68','#ffffff8c',3)+circle(82,15,4,'#fff9')
+ s+=g('translate(13 16) scale(.74)','<g opacity=".35" style="filter:brightness(0)">'+glyphs[i]+'</g>')+g('translate(13 12) scale(.74)',glyphs[i])
  return s
+}
+function vista(i){
+ const pair=[['61caca','fff2ad'],['97a2ed','ffe3c8'],['ff9583','ffe5b7'],['479dd4','e4faec'],['325288','d6acde']][i]
+ let s='<defs>'+gradient('h',...pair)+'<clipPath id="arch"><path d="M9 292V142A141 133 0 0 1 291 142V292Z"/></clipPath></defs>'
+ s+='<g clip-path="url(#arch)">'+rect(0,0,300,300,0,'url(#h)')+circle(125+i*12,91,46,'#fff7c662')+circle(125+i*12,91,31,'#fff9d5')
+ for(let j=0;j<3;j++)s+=g('translate('+((i%2)*-45)+' '+(j*33)+')',path('M-20 156Q34 83 108 147Q160 183 241 111Q298 83 365 162V300H-20Z',['#65869da6','#408e80','#266a60'][j]))
+ s+=path('M112 300Q227 223 171 205Q154 199 184 179Q110 201 148 224Q166 236 28 300Z','#ffe7a9')
+ for(let side of [0,1]){
+ let f=branch(34,302,157,5,'#174b50')+branch(6,291,134,33,'#33805d')
+ for(let j=0;j<5;j++)f+=flower(17+(j*31+i*14)%75,174+26*j,12+(i+j)%3*4,['#fff7e2','#ff9379','#ffd656','#dfb0ff'][(j+side+i)%4])
+ s+=side?g('translate(300 0) scale(-1 1)',f):f
+ }
+ s+=stroke('M9 150H291 M9 208H291 M70 40V292 M230 40V292 M150 9V150 M43 52L150 150L257 52','#153c5088',3)+'</g>'
+ return s+stroke('M9 292V142A141 133 0 0 1 291 142V292Z','#185858',10)+stroke('M10 292V142A140 132 0 0 1 290 142V292Z','#ffcf7b',4)
 }
 const icons={undo:'M37 39L17 24 37 9M20 24H57C95 24 95 79 57 79H32',hint:'M38 68Q38 58 27 46A27 27 0 1 1 73 46Q62 58 62 68ZM41 81H59M47 91H53',extra:'M16 17V71Q16 84 30 84H70Q84 84 84 71V17M50 22V65M29 43H71',reveal:'M8 50Q50 -5 92 50Q50 105 8 50ZM65 50A15 15 0 1 1 35 50A15 15 0 1 1 65 50',pause:'M35 23V77M65 23V77',reset:'M28 28A33 33 0 1 1 19 60M26 9L24 34 49 32',down:'M50 10V86M20 56L50 86 80 56',coin:'M52 20L60 39 81 45 64 59 65 79 50 67 30 77 34 56 19 42 40 39Z'}
 ;(async()=>{
  fs.mkdirSync(folder,{recursive:true})
- const browser=await chromium.launch({executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true})
- const page=await browser.newPage()
  async function draw(name,svg,w=100,h=100,scale=2){
-  await page.setViewportSize({width:w*scale,height:h*scale})
-  await page.setContent('<style>body{margin:0}</style><svg width="100%" height="100%" viewBox="0 0 '+w+' '+h+'" xmlns="http://www.w3.org/2000/svg">'+svg+'</svg>')
-  await page.screenshot({path:folder+'/'+name+'.png',omitBackground:true})
+  const source='<svg width="'+w*scale+'" height="'+h*scale+'" viewBox="0 0 '+w+' '+h+'" xmlns="http://www.w3.org/2000/svg">'+svg+'</svg>'
+  const img=sharp(Buffer.from(source))
+  if(name==='Brand')img.removeAlpha()
+  await img.png().toFile(folder+'/'+name+'.png')
  }
  await draw('Garden',garden(),420,900,3)
  await draw('Panel',rect(0,0,100,100,26,'white'))
+ await draw('Spark',path('M50 1Q55 44 99 50Q56 55 50 99Q43 55 1 50Q44 43 50 1','white'),100,100,1)
+ for(let i=0;i<5;i++)await draw('Vista'+i,vista(i),300,300,2)
  for(let i=0;i<9;i++)await draw('Tile'+i,tile(i))
  for(let [name,d] of Object.entries(icons))await draw(name,stroke(d,'white',name==='pause'?16:8))
  await draw('Brand',rect(0,0,100,100,0,'#13554c')+circle(50,50,44,'#f6ca76')+circle(50,50,41,'#fff3da')+g('translate(17 17) scale(.66)',flower(50,50,53,'#ec714f')+path('M50 15L73 50L50 85L27 50Z','#fff5be')+path('M50 15V85L27 50Z','#17aa96')),100,100,11)
- await browser.close()
 })().catch(e=>{console.error(e);process.exit(1)})

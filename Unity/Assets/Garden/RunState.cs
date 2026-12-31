@@ -18,6 +18,8 @@ namespace Garden
         public Board board;
         public List<Board> undo = new List<Board>();
         public int tutorialFlags;
+        public int adDay, rewardViews, interViews, lastInterStage, attemptedStage, paidStage;
+        public long lastRewardClose, lastInterClose;
 
         public RunState Copy()
         {
@@ -186,6 +188,24 @@ namespace Garden
         public void Settings(bool reduced,int seen=0)
         {
             var next=State.Copy();next.reducedMotion=reduced;next.tutorialFlags |= seen;Commit(next);
+        }
+        public void RecordAd(bool reward,int stage,long now,int kind,int coins=0)
+        {
+            if(stage<1 || stage>State.stage)return;
+            var s=State.Copy();
+            int day=(int)(now/86400);
+            if(s.adDay<day){s.adDay=day;s.rewardViews=0;s.interViews=0;}
+            if(kind==0 && reward) s.attemptedStage=stage;
+            else if(kind==1){
+                if(reward)s.rewardViews++;
+                else {s.interViews++;s.lastInterStage=stage;}
+            } else if(kind==2 && reward && s.attemptedStage==stage && stage>s.paidStage && coins>0 && coins<=50){
+                s.coins+=coins;s.paidStage=stage;
+            } else if(kind==3){
+                if(reward)s.lastRewardClose=now;
+                else s.lastInterClose=now;
+            }else return;
+            Commit(s);
         }
         public Prop Price(Tool t)
         {

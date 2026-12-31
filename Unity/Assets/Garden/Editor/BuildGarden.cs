@@ -62,28 +62,40 @@ namespace Garden
             cam.targetTexture=rt;
             var file=Path.Combine(Application.temporaryCachePath,"render-"+Guid.NewGuid().ToString("N")+".json");
             view.Setup(file,new Rect(0,0,780,1688),780,1688);
-            Canvas.ForceUpdateCanvases();
-            cam.Render();
-            RenderTexture.active=rt;
             var tex=new Texture2D(rt.width,rt.height,TextureFormat.RGB24,false);
-            tex.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);
-            tex.Apply();
-            File.WriteAllBytes(Path.Combine(dir,"Level1.png"),tex.EncodeToPNG());
+            foreach(string name in new[]{"Level1","Garden"}){
+                if(name=="Garden")view.PreviewHome();
+                Canvas.ForceUpdateCanvases();
+                cam.Render();
+                RenderTexture.active=rt;
+                tex.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);
+                tex.Apply();
+                File.WriteAllBytes(Path.Combine(dir,name+".png"),tex.EncodeToPNG());
+            }
             RenderTexture.active=null;cam.targetTexture=null;RenderTexture.ReleaseTemporary(rt);
             UnityEngine.Object.DestroyImmediate(tex);
         }
         public static void BuildMac()=>Build(BuildTarget.StandaloneOSX,"Prism Grove.app");
-        public static void BuildIOS()=>Build(BuildTarget.iOS,"iOS");
-        static void Build(BuildTarget target,string name)
+        public static void BuildIOS()=>Build(BuildTarget.iOS,"iOS-Garden");
+        public static void BuildPhoneQA()=>Build(BuildTarget.iOS,"PhoneQA",true);
+        public static void Preview()=>Build(BuildTarget.StandaloneOSX,"Prism Grove Garden.app");
+        static void Build(BuildTarget target,string name,bool qa=false)
         {
+            var importer=(TextureImporter)AssetImporter.GetAtPath("Assets/Garden/Resources/Glass/Brand.png");
+            if(importer.textureCompression!=TextureImporterCompression.Uncompressed) {
+                importer.textureCompression=TextureImporterCompression.Uncompressed;importer.SaveAndReimport();
+            }
             PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown,
                 new[]{Resources.Load<Texture2D>("Glass/Brand")},IconKind.Application);
-            PlayerSettings.bundleVersion="1.0.0";
-            PlayerSettings.iOS.buildNumber="1";
+            PlayerSettings.bundleVersion="1.1.0";
+            PlayerSettings.iOS.buildNumber="2";
             AssetDatabase.SaveAssets();
             string dir=Path.GetFullPath(Path.Combine(Application.dataPath,"../../Builds"));
             Directory.CreateDirectory(dir);
-            var report=BuildPipeline.BuildPlayer(new[]{Scene},Path.Combine(dir,name),target,BuildOptions.DetailedBuildReport);
+            var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{
+                scenes=new[]{Scene},locationPathName=Path.Combine(dir,name),target=target,
+                options=BuildOptions.DetailedBuildReport,extraScriptingDefines=qa?new[]{"GROVE_QA"}:Array.Empty<string>()
+            });
             if(report.summary.result!=BuildResult.Succeeded)throw new Exception(report.summary.result.ToString());
             int campaigns=0;
             foreach(var file in report.packedAssets)
@@ -93,7 +105,18 @@ namespace Garden
                     if(path.Contains("Reference/")||path.EndsWith("paths.tsv")||path.Contains("工作包")||path.Contains("/Editor/Verify"))
                         throw new Exception("Unwanted test asset "+path);
                 }
-            if(campaigns==0)throw new Exception("Campaign missing from build report");
+            // Incremental exports can reuse all data and return an empty packedAssets array.
+            var dataRoot=Path.Combine(dir,name,target==BuildTarget.iOS?"Data":"Contents/Resources/Data");
+            var resource=System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(Path.Combine(dataRoot,"resources.assets")));
+            string campaign=Resources.Load<TextAsset>("Campaign").text;
+            if(!resource.Contains(campaign)||campaign.Contains("\"path\"")||campaign.Contains("\"solution\""))
+                throw new Exception("Embedded campaign does not match release data");
+            foreach(string asset in Directory.GetFiles(dataRoot,"*.assets")){
+                var body=System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(asset));
+                if(body.Contains("paths.tsv")||body.Contains("工作包.json")||body.Contains("\"path\":[[")||body.Contains("Reference/rules.cjs"))
+                    throw new Exception("Unexpected fixture in "+asset);
+            }
+            Debug.Log("GROVE_RESOURCE_MATCH "+campaign.Length);
             Debug.Log("GARDEN_BUILD_OK "+target+" "+report.summary.totalSize+" campaign="+campaigns);
         }
     }

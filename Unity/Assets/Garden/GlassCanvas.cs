@@ -13,7 +13,7 @@ namespace Garden
         readonly Dictionary<string,Sprite> sprites = new Dictionary<string,Sprite>();
         readonly Font font;
         readonly Canvas canvas;
-        int imageCount, textCount;
+        int imageCount, textCount, layer;
         Rect safe;
         float scale;
         public float Height { get; private set; }
@@ -41,7 +41,7 @@ namespace Garden
             canvas.scaleFactor=scale;
         }
         public Vector2 Local(Vector2 p)=>new Vector2((p.x-safe.x)/scale,(safe.yMax-p.y)/scale);
-        public void Begin(){ imageCount=0;textCount=0; }
+        public void Begin(){ imageCount=0;textCount=0;layer=0; }
         public void End(){
             for(int i=imageCount;i<images.Count;i++)images[i].gameObject.SetActive(false);
             for(int i=textCount;i<labels.Count;i++)labels[i].gameObject.SetActive(false);
@@ -54,8 +54,10 @@ namespace Garden
                 var g=o.GetComponent<T>();g.raycastTarget=false;pool.Add(g);
                 g.rectTransform.anchorMin=g.rectTransform.anchorMax=g.rectTransform.pivot=Vector2.up;
             }
-            var el=pool[index];el.gameObject.SetActive(true);el.color=color;
-            var tr=el.rectTransform;tr.SetAsLastSibling();
+            var el=pool[index];if(!el.gameObject.activeSelf)el.gameObject.SetActive(true);el.color=color;
+            var tr=el.rectTransform;
+            if(tr.GetSiblingIndex()!=layer)tr.SetSiblingIndex(layer);
+            layer++;
             tr.anchoredPosition=new Vector2(rect.x-Full.x,Full.y-rect.y);
             tr.sizeDelta=rect.size;
             return el;

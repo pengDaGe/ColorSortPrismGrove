@@ -7,7 +7,7 @@
 
 Unity Hub 添加 Unity 文件夹，使用 6000.7.1f1 打开 Assets/Garden/Play.unity，选择竖屏 Game 视图后按 Play。界面在运行时挂到 Morning Glasshouse，编辑模式下只会看到相机和控制器。点击第 1 列再点第 4 列，或将第 1 列拖到第 4 列。集齐整列同色即收集。首个补给关是第 12 关。
 
-本地构建在 Builds 下，未纳入版本库。Mac 可直接打开 Prism Grove.app；iPhone 使用 iOS/Unity-iPhone.xcodeproj。首次真机安装前请改成自有 Bundle ID 并配置 Team。iOS 调试版未签名，未提交商店。
+本地构建在 Builds 下，未纳入版本库。Mac 新版为 Prism Grove Garden.app。常规 iOS 导出使用 iOS-Garden/Unity-iPhone.xcodeproj，开发签名测试版使用 PhoneQA/Unity-iPhone.xcodeproj。新检出工程先运行 bash Tools/prepare-ads.sh。参见 [新版真机与广告接入](Docs/08%20第二阶段真机与广告接入.md)。未提交商店。
 
 ## 开发入口
 1. [完整 PRD](Docs/01%20游戏完整产品需求文档%20PRD.md)

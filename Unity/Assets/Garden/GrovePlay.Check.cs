@@ -12,6 +12,7 @@ namespace Garden
             string file=Path.Combine(Application.temporaryCachePath,"GroveCheck-"+Guid.NewGuid().ToString("N"),"qa.json");
             Setup(file,new Rect(0,0,390,844),390,844);
             void Require(bool ok,string reason){if(!ok)throw new Exception("UI check "+reason);}
+            Require(!LowCost(0)&&!LowCost(1)&&LowCost(2)&&LowCost(3)&&LowCost(10),"thermal policy");
             Vector2 At(int col)=>Slot(col,0).center;
             void Tap(Vector2 pos){Press(pos);Release(pos);flying=false;Paint();}
             Tap(At(0));Require(selected==0,"pick");
@@ -50,8 +51,15 @@ namespace Garden
                 Tap(new Vector2(195,H/2+148));
             }
             Require(S.coins==700 && (session.Total==12?sheet==Sheet.End:S.stage==13),"12-level acceptance");
+            OpenGarden();Paint();
+            Require(Lit(0)==12&&Lit(1)==0,"chapter progress");
+            Tap(new Vector2(195,(H-646)/2+606));Require(sheet==Sheet.Album,"collection");
+            Tap(new Vector2(321,(H-646)/2+265));Require(chapter==1&&Lit(chapter)==0,"preview");
+            Tap(new Vector2(320,28));Require(sheet==Sheet.Garden,"home");
+            Tap(new Vector2(195,(H-646)/2+540));Require(sheet==Sheet.Play,"continue game");
             Debug.Log("INPUT_ROUTE_OK levels=12 actions="+total);
         }
+        public void PreviewHome(){OpenGarden();Paint();}
     }
 }
 #endif

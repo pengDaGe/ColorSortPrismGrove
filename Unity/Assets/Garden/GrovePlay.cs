@@ -9,7 +9,7 @@ namespace Garden
     [RequireComponent(typeof(Camera))]
     public sealed partial class GrovePlay : MonoBehaviour
     {
-        enum Sheet { Play, Pause, Restart, Win, Dead, Purchase, Garden, Supply, End, Storage, Privacy }
+        enum Sheet { Play, Pause, Restart, Win, Dead, Purchase, Garden, Supply, End, Storage, Privacy, Album, Settings }
         GroveSession session;
         GlassCanvas ui;
         Sheet sheet;
@@ -19,14 +19,13 @@ namespace Garden
         Rect viewport,lastSafe;
         int lastWidth,lastHeight;
         Vector2 pointer,press;
-        bool dragging,dirty,thinking,scrolling,locked;
+        bool dragging,dirty,thinking,scrolling;
         float shift,initialShift,travel,maxShift,columnWidth;
         string message,problem;
         readonly List<(Rect area,Action action)> buttons=new List<(Rect,Action)>();
         Action pressed;
         Rect pressedRect;
         float releaseTime;
-        Rect flyingStart, flyingEnd;
         int flyingColor;
         float flightStart;
         bool flying;
@@ -52,7 +51,14 @@ namespace Garden
         void Start()
         {
             Application.targetFrameRate=60;
+            UpdateCost();
+            InitFeedback();
             Setup(Path.Combine(Application.persistentDataPath,"grove-v1.json"),Screen.safeArea,Screen.width,Screen.height);
+            if(session!=null && !S.settled){OpenGarden();Paint();}
+            InitAds();
+#if GROVE_QA
+            StartCoroutine(Benchmark());
+#endif
         }
         public void Setup(string file,Rect safe,int width,int height)
         {
@@ -65,9 +71,10 @@ namespace Garden
             }catch(Exception e){Error(e);}
             Paint();
         }
-        void OnDestroy(){ui?.Dispose();}
-        void OnApplicationPause(bool pause){if(pause)CancelInput();}
-        void OnApplicationFocus(bool focused){if(!focused)CancelInput();}
+        void OnDestroy(){ui?.Dispose();DisposeFeedback();}
+        void OnApplicationPause(bool pause){if(pause)Interrupt();}
+        void OnApplicationFocus(bool focused){if(!focused)Interrupt();}
+        void Interrupt(){CancelInput();flying=false;selected=-1;hintTarget=-1;shakeUntil=0;}
         void CancelInput(){pressed=null;down=finger=-1;dragging=scrolling=false;dirty=true;}
         void Resize(Rect safe,int width,int height)
         {
@@ -108,13 +115,20 @@ namespace Garden
         void Update()
         {
             if(ui==null)return;
+            UpdateCost();
+#if GROVE_QA
+            if(benchmarking)return;
+#endif
             if(Screen.width!=lastWidth||Screen.height!=lastHeight||Screen.safeArea!=lastSafe)
                 Resize(Screen.safeArea,Screen.width,Screen.height);
             if(flying){
+                AdvanceEffects();
                 if(Time.unscaledTime>=releaseTime)flying=false;
                 dirty=true;
             }
-            if(!thinking&&!flying){
+            if(shakeUntil!=0){dirty=true;if(Time.unscaledTime>=shakeUntil)shakeUntil=0;}
+            UpdateAds();
+            if(!thinking&&!flying&&!adShowing){
                 if(Input.touchCount>0){
                     for(int j=0;j<Input.touchCount;j++){
                         var t=Input.GetTouch(j);var pos=ui.Local(t.position);
@@ -153,10 +167,11 @@ namespace Garden
         void Drag(Vector2 pos)
         {
             if(down<0||sheet!=Sheet.Play||pressed!=null)return;
+            if(pointer==pos&&maxShift==0)return;
             pointer=pos;
             if(Vector2.Distance(press,pos)<8&&!dragging&&!scrolling)return;
             if(!dragging&&!scrolling){
-                if(Source(down)){dragging=true;selected=down;hintTarget=-1;}
+                if(Source(down)){dragging=true;selected=down;hintTarget=-1;Sound(Cue.Pick);}
                 else scrolling=true;
             }
             if(scrolling)shift=Mathf.Clamp(initialShift+press.x-pos.x,0,maxShift);
@@ -176,37 +191,38 @@ namespace Garden
             if(sheet!=Sheet.Play||down<0)return;
             int src=down,dst=Column(pos);bool wasDrag=dragging,wasScroll=scrolling;
             down=-1;dragging=scrolling=false;dirty=true;
-            if(wasScroll)return;
+            if(wasScroll){SnapScroll();return;}
+            if(wasDrag){
+                pointer=pos;SnapScroll();
+                if(dst<0 && pos.y>=viewport.y-20 && pos.y<=viewport.yMax+20 && pos.x>=viewport.x-12 && pos.x<=viewport.xMax+12)
+                    dst=Column(new Vector2(Mathf.Clamp(pos.x,viewport.x+1,viewport.xMax-1),Mathf.Clamp(pos.y,viewport.y+1,viewport.yMax-1)));
+            }
             if(dst<0){selected=-1;message=null;return;}
             if(wasDrag){
                 if(src==dst){selected=-1;return;}
-                Try(()=>Transfer(src,dst));return;
+                Try(()=>Transfer(src,dst,true));return;
             }
             if(src!=dst)return;
             if(selected==dst){selected=hintTarget=-1;message=null;return;}
             if(selected<0){
-                if(Source(dst)){selected=dst;message=null;}
+                if(Source(dst)){selected=dst;message=null;Sound(Cue.Pick);}
                 else message="Choose an open stack with tiles.";
                 return;
             }
             Try(()=>Transfer(selected,dst));
         }
-        void Transfer(int a,int b)
+        void Transfer(int a,int b,bool fromDrag=false)
         {
             int count=B.Amount(L,a,b);
-            if(count==0){message="Choose an empty stack or a matching top.";return;}
+            if(count==0){message="Choose an empty stack or a matching top.";Reject(a);return;}
             int old=B.done,queue=B.i;
             flyingColor=B.b[a][B.b[a].Length-1]-'0';
-            flyingStart=Slot(a,B.b[a].Length-1);
-            var dest=Slot(b,B.b[b].Length);
+            var before=B;
             DismissGuide();
             if(!session.Move(a,b))return;
             selected=hintTarget=-1;message=B.i>queue?"Fresh tiles have arrived.":B.done>old?"Set collected!":null;
-            flyingEnd=B.done>old?new Rect(181,103,28,28):dest;
-            flightStart=Time.unscaledTime;
-            travel=S.reducedMotion?.08f:B.done>old?.26f:.15f;
-            releaseTime=flightStart+travel;flying=true;
-            if(S.settled)sheet=Sheet.Win;
+            LaunchEffect(before,a,b,count,fromDrag);
+            if(S.settled){sheet=Sheet.Win;OnWin();}
             else if(session.Stuck)sheet=Sheet.Dead;
             else if(S.stage==2&&B.moves==1&&(S.tutorialFlags&2)==0)guide=1;
         }
