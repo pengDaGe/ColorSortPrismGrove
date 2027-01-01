@@ -77,7 +77,7 @@ function vista(i){
  s+=stroke('M9 150H291 M9 208H291 M70 40V292 M230 40V292 M150 9V150 M43 52L150 150L257 52','#153c5088',3)+'</g>'
  return s+stroke('M9 292V142A141 133 0 0 1 291 142V292Z','#185858',10)+stroke('M10 292V142A140 132 0 0 1 290 142V292Z','#ffcf7b',4)
 }
-const icons={undo:'M37 39L17 24 37 9M20 24H57C95 24 95 79 57 79H32',hint:'M38 68Q38 58 27 46A27 27 0 1 1 73 46Q62 58 62 68ZM41 81H59M47 91H53',extra:'M16 17V71Q16 84 30 84H70Q84 84 84 71V17M50 22V65M29 43H71',reveal:'M8 50Q50 -5 92 50Q50 105 8 50ZM65 50A15 15 0 1 1 35 50A15 15 0 1 1 65 50',pause:'M35 23V77M65 23V77',reset:'M28 28A33 33 0 1 1 19 60M26 9L24 34 49 32',down:'M50 10V86M20 56L50 86 80 56',coin:'M52 20L60 39 81 45 64 59 65 79 50 67 30 77 34 56 19 42 40 39Z'}
+const icons={undo:'M37 39L17 24 37 9M20 24H57C95 24 95 79 57 79H32',hint:'M38 68Q38 58 27 46A27 27 0 1 1 73 46Q62 58 62 68ZM41 81H59M47 91H53',extra:'M16 17V71Q16 84 30 84H70Q84 84 84 71V17M50 22V65M29 43H71',reveal:'M8 50Q50 -5 92 50Q50 105 8 50ZM65 50A15 15 0 1 1 35 50A15 15 0 1 1 65 50',pause:'M35 23V77M65 23V77',reset:'M28 28A33 33 0 1 1 19 60M26 9L24 34 49 32',down:'M50 10V86M20 56L50 86 80 56'}
 ;(async()=>{
  fs.mkdirSync(folder,{recursive:true})
  async function draw(name,svg,w=100,h=100,scale=2){
@@ -86,6 +86,8 @@ const icons={undo:'M37 39L17 24 37 9M20 24H57C95 24 95 79 57 79H32',hint:'M38 68
   if(name==='Brand')img.removeAlpha()
   await img.png().toFile(folder+'/'+name+'.png')
  }
+ await sharp(__dirname+'/HintHand.svg').png().toFile(folder+'/HintHand.png')
+ await sharp(__dirname+'/../Design/Coin.png').trim().resize(256,256,{fit:'contain',background:'#00000000'}).png().toFile(folder+'/coin.png')
  await draw('Garden',garden(),420,900,3)
  await draw('Panel',rect(0,0,100,100,26,'white'))
  await draw('Spark',path('M50 1Q55 44 99 50Q56 55 50 99Q43 55 1 50Q44 43 50 1','white'),100,100,1)

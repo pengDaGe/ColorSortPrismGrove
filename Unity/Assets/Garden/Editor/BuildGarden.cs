@@ -33,6 +33,10 @@ namespace Garden
             AssetDatabase.SaveAssets();
         }
         [MenuItem("Garden/Check playable scene")]
+        public static void CheckCarry(){
+            var scene=EditorSceneManager.OpenScene(Scene);
+            scene.GetRootGameObjects()[0].GetComponent<GrovePlay>().CheckCarry();
+        }
         public static void Check(){
             MakeScene();
             SessionChecks.Run();

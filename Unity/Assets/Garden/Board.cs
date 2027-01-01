@@ -31,37 +31,79 @@ namespace Garden {
   copy.b=(string[])b.Clone();copy.t=(string[])t.Clone();
   return copy;
  }
- public int Amount(Level l,int from,int to){
+ // One character per original column. Extra columns are always neutral.
+ public string caps;
+ // Immutable display permutation. Appended Extra slots default to the end.
+ public int[] order;
+ public int extraLayoutSlots;
+ public int ColumnAt(int index)=>order!=null&&index<order.Length?order[index]:index;
+ void QueueLast(int col){
+  var next=new int[b.Length];int n=0;
+  for(int j=0;j<b.Length;j++){
+   int id=ColumnAt(j);
+   if(id!=col)next[n++]=id;
+  }
+  next[n]=col;order=next;
+ }
+ public char Cap(Level l,int col){
+  if(col>=l.b.Length)return '.';
+  if(string.IsNullOrEmpty(caps)){
+   var initial=new char[l.b.Length];
+   for(int j=0;j<initial.Length;j++)
+    initial[j]=l.targets!=null&&j<l.targets.Length&&!string.IsNullOrEmpty(l.targets[j])?l.targets[j][0]:'.';
+   caps=new string(initial);
+   // Migrate saves made before column state was persisted.
+   string history=Collection(l);
+   for(int step=0;step<history.Length;step++){
+    int at=caps.IndexOf(history[step]);
+    if(at>=0)AdvanceCap(l,at,step,b[at].Length>0);
+   }
+  }
+  return caps[col];
+ }
+ void AdvanceCap(Level l,int col,int step,bool occupied){
+  int next=l.b.Length+step;
+  char replacement=l.targets!=null&&next<l.targets.Length&&!string.IsNullOrEmpty(l.targets[next])?l.targets[next][0]:
+   step<l.q.Length||occupied?'.':'-';
+  var chars=caps.ToCharArray();chars[col]=replacement;caps=new string(chars);
+ }
+ public int Amount(Level l,int from,int to,int take=0){
   if(from==to||(uint)from>=b.Length||(uint)to>=b.Length||t[to]!=""||t[from]=="I"||t[from]=="L")return 0;
-  var s=b[from];var d=b[to];
-  if(s.Length==0||d.Length>=l.h)return 0;
-  char c=s[s.Length-1];
-  string cap=(l.targets!=null&&to<l.targets.Length)?l.targets[to]:"";
-  if(cap!="" && cap[0]!=c)return 0;
-  if(d.Length>0&&d[d.Length-1]!=c)return 0;
-  // Empty, uncolored columns accept the whole stack. Colored or occupied
-  // columns accept the contiguous top group, preserving single/group drag.
-  if(d.Length==0&&cap=="")return s.Length<=l.h?s.Length:0;
-  int n=1;while(n<s.Length&&s[s.Length-n-1]==c)n++;
-  return n+d.Length<=l.h?n:0;
+  string s=b[from],d=b[to];
+  int room=l.h-d.Length;
+  if(s.Length==0||room<=0||take<0||take>s.Length||take>room)return 0;
+  char cap=Cap(l,to);
+  if(cap=='-')return 0;
+  char join=d.Length>0?d[d.Length-1]:cap;
+  // The first glass under the finger is the one that touches the destination.
+  if(take>0)return join=='.'||s[s.Length-take]==join?take:0;
+  int limit=Math.Min(room,s.Length);
+  if(join=='.')return limit;
+  int n=0;
+  while(n<limit&&s[s.Length-1-n]==join)n++;
+  if(n>0)return n;
+  for(int k=2;k<=limit;k++)if(s[s.Length-k]==join)return k;
+  return 0;
  }
  public bool HasMove(Level l){
   for(int a=0;a<b.Length;a++)for(int j=0;j<b.Length;j++)if(Amount(l,a,j)>0)return true;
   return false;
  }
- public int Move(Level l,int from,int to){
-  int n=Amount(l,from,to);
+ public int Move(Level l,int from,int to,int take=0){
+  int n=Amount(l,from,to,take);
   if(n==0)return 0;
-  var s=b[from];var d=b[to];char c=s[s.Length-1];
+  var s=b[from];var d=b[to];char c=Cap(l,to);
   // Preserve the original mixed-color stack. Never repaint moved glasses.
   string moved=s.Substring(s.Length-n);
   s=s.Substring(0,s.Length-n);d+=moved;moves++;
   if(s.Length>0&&s[s.Length-1]>='a')s=s.Substring(0,s.Length-1)+(char)('0'+s[s.Length-1]-'a');
   b[from]=s;
   if(s.Length==0&&t[from]=="O")t[from]="";
-  if(d==new string(c,l.h) && l.targets!=null && i<l.targets.Length && l.targets[i]==c.ToString()){
+  if(c>='0'&&c<='7'&&d.Length==l.h&&d==new string(c,l.h)){
+   AdvanceCap(l,to,done,false);
    // The pre-move board includes the completed target; calculate from its final state.
    string prior=collected;
+   if(i<l.q.Length)QueueLast(to);
    done++;d=i<l.q.Length?l.q[i++]:"";
    b[to]=d;
    collected=prior!=null&&prior.Length==done-1?prior+c:Collection(l);

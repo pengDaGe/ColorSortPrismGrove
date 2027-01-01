@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="-5 -5 110 110">
+ <defs>
+  <linearGradient id="ivory" x2=".28" y2="1">
+   <stop stop-color="#fffdf1"/><stop offset=".55" stop-color="#fff"/><stop offset=".86" stop-color="#dcece9"/><stop offset="1" stop-color="#a3ceca"/>
+  </linearGradient>
+  <linearGradient id="cuff" x2="0" y2="1">
+   <stop stop-color="#fff4bc"/><stop offset=".55" stop-color="#ffcc58"/><stop offset="1" stop-color="#ca802d"/>
+  </linearGradient>
+ </defs>
+ <g transform="rotate(-10 50 50)" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M61 83Q53 78 44 76L21 67C9 62 14 50 24 51L36 53 8 23C-1 13 10 2 20 11L45 34Q48 23 59 29Q65 20 75 30Q84 24 91 41Q97 54 89 68L85 77Z" fill="url(#ivory)" stroke="#194f4a" stroke-width="3.3"/>
+  <path d="M45 34L53 42M59 29L67 39M75 30L81 39M36 53Q45 55 48 63" fill="none" stroke="#92b8b4" stroke-width="3"/>
+  <path d="M10 16L14 15 34 35M56 34L61 40M68 30L74 38" fill="none" stroke="white" stroke-width="4"/>
+  <rect x="53" y="70" width="44" height="17" rx="7" transform="rotate(-23 75 78)" fill="url(#cuff)" stroke="#194f4a" stroke-width="3"/>
+  <path d="M75 72L81 77 78 83 71 79Z" fill="#1c9988"/>
+ </g>
+</svg>

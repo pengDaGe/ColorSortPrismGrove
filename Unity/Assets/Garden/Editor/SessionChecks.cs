@@ -84,29 +84,6 @@ namespace Garden
             var dead=new Board(l){b=new[]{"0012","1120","2201","",""},t=new[]{"","","","L","L"}};
             Require(!dead.HasMove(l)&&!dead.Won(l),"dead");
             Require(HintSearch.Find(l,dead).from<0,"no false hint");
-            var raw=Resources.Load<TextAsset>("AdService").text;
-            var policy=AdRules.Read(raw);
-            Require(AdRules.Read("{}")==null&&AdRules.Read(raw.Replace("\"dayCap\":3","\"dayCap\":8"))==null,"remote guard");
-            var stage=new RunState{stage=17,settled=true};
-            Require(!policy.Allow(stage,true,200000,3,5,1000),"defaults off");
-            policy.enabled=policy.reward.enabled=policy.inter.enabled=true;
-            Require(policy.Allow(stage,true,200000,3,5,1000)&&policy.Allow(stage,false,200000,3,5,1000),"eligible");
-            Require(!policy.Allow(stage,false,200000,1,5,1000),"launch protection");
-            stage.lastRewardClose=199950;
-            Require(!policy.Allow(stage,false,200000,3,5,1000)&&!policy.Allow(stage,true,200000,3,5,1000),"cooldowns");
-            stage.lastRewardClose=0;stage.stage=20;
-            Require(!policy.Allow(stage,false,200000,3,5,1000),"peak protection");
-            stage.stage=17;stage.rewardViews=5;stage.adDay=2;
-            Require(!policy.Allow(stage,true,200000,3,5,1000)&&policy.Allow(stage,true,300000,3,5,1000),"daily cap");
-            int credit=game.State.coins;
-            game.RecordAd(true,12,200000,0);
-            game.RecordAd(true,12,200000,1);
-            game.RecordAd(true,12,200001,3);
-            Require(game.State.coins==credit,"close alone");
-            game.RecordAd(true,12,200002,2,30);
-            game.RecordAd(true,12,200003,2,30);
-            Require(new GroveSession(c,save).State.coins==credit+30,"reward once");
-            Debug.Log("GROVE_AD_RULES_OK");
             Debug.Log($"SESSION_OK levels={game.Total} moves={n} coins={expected} save/reload/undo/dda/guard/dead/hints OK");
         }
     }

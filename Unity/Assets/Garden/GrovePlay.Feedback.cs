@@ -10,13 +10,33 @@ namespace Garden
         readonly AudioClip[] clips = new AudioClip[6];
         static readonly string[] Tiles={"Tile0","Tile1","Tile2","Tile3","Tile4","Tile5","Tile6","Tile7","Tile8"};
         AudioSource source;
+        AudioClip iceCrack,entryClip,unlockClip;
+        string[] unlocking;
+        bool unlockPlayed;
+        const float UnlockStart=.88f;
+        bool OpeningGate(int col)=>flying&&collecting&&!S.reducedMotion&&unlocking!=null&&
+            unlocking[col]=="L"&&Age<UnlockStart+GardenGate.Duration;
+        bool extraFlight,entryPlayed;
+        int oldRank;
+        float previousShift,oldWidth,oldLeft;
+        const float RefillStart=.69f,EntryDuration=.43f;
+        bool Adding=>flying&&(extraFlight||refilling);
+        float EntryStart=>extraFlight?0:RefillStart;
+        float EntryProgress=>S.reducedMotion?1:Mathf.SmoothStep(0,1,(Age-EntryStart)/EntryDuration);
+        void StartExtra(float scroll){
+            previousShift=scroll;oldWidth=columnWidth;oldLeft=viewport.x;
+            collecting=refilling=entryPlayed=false;thawing=null;
+            extraFlight=flying=landed=arrived=true;flyTo=B.b.Length-1;
+            flightStart=Time.unscaledTime;travel=S.reducedMotion?.08f:EntryDuration;
+            releaseTime=flightStart+travel;
+        }
+        string[] thawing;
+        const float CrackStart=.12f,CrackEnd=.78f;
         bool soundOn,hapticOn;
-        bool collecting,refilling,landed,arrived,hand;
-        float shakeUntil;
-        int shakeCol,flyFrom,flyTo,flyCount,targetHeight;
-        Vector2 origin;
+        bool collecting,refilling,landed,arrived;
+        int flyFrom,flyTo,flyCount,targetHeight;
         float Age=>Time.unscaledTime-flightStart;
-        bool DelayedCollection=>flying&&collecting&&!S.reducedMotion&&Age<.46f;
+        bool DelayedCollection=>flying&&collecting&&!S.reducedMotion&&Age<.84f;
         static string Tile(char c)=>Tiles[c>='a'?8:c-'0'];
 
 #if UNITY_IOS && !UNITY_EDITOR
@@ -38,6 +58,9 @@ namespace Garden
         }
         void InitFeedback()
         {
+            unlockClip=Resources.Load<AudioClip>("Unlock");
+            entryClip=Resources.Load<AudioClip>("ColumnEntry");
+            iceCrack=Resources.Load<AudioClip>("IceCrack");
             soundOn=PlayerPrefs.GetInt("sound",1)!=0;
             hapticOn=PlayerPrefs.GetInt("touch",1)!=0;
             if(!GetComponent<AudioListener>())gameObject.AddComponent<AudioListener>();
@@ -69,79 +92,143 @@ namespace Garden
         }
         void SnapScroll(){shift=Mathf.Clamp(Mathf.Round(shift/columnWidth)*columnWidth,0,maxShift);}
         int HeldCount(){
-            if(!Source(selected))return 0;
-            var s=B.b[selected];int n=1;
-            while(n<s.Length&&s[s.Length-n-1]==s[s.Length-1])n++;
-            return n;
-        }
-        void Reject(int a){
-            shakeCol=a;if(!S.reducedMotion)shakeUntil=Time.unscaledTime+.13f;
-            Sound(Cue.Miss);
+            if(dragging)return dragCount;
+            return hintTarget>=0?B.Amount(L,selected,hintTarget):0;
         }
         static Rect Center(Vector2 p,float d)=>R(p.x-d/2,p.y-d/2,d,d);
         float dragSide,dragSpacing;
+        int dragCount;
         Vector2 dragOffset;
-        Vector2 Grip(int idx)=>pointer+dragOffset-Vector2.up*(idx*dragSpacing);
-        void DrawHeld(){
-            var s=B.b[selected];int n=HeldCount();int dst=Column(pointer);
-            int carry=dst<0?0:B.Amount(L,selected,dst);
-            if(carry>0)for(int k=0;k<carry;k++)ui.ImageAt(Tile(s[s.Length-1]),Slot(dst,B.b[dst].Length+k),new Color(1,1,1,.42f));
-            for(int j=n-1;j>=0;j--){
-                Vector2 p=Grip(j);
-                Box(Center(p+Vector2.up*4,dragSide),new Color(.05f,.14f,.13f,.22f));
-                Art(Tile(s[s.Length-1]),Center(p,dragSide));
+        Vector2[] chain=Array.Empty<Vector2>();
+        float[] speed=Array.Empty<float>();
+        void BeginCarry(int row){
+            dragging=true;selected=down;hintTarget=-1;message=null;
+            highlightedColumn=down;highlightStart=Time.unscaledTime;
+            dragCount=B.b[down].Length-row;
+            var slot=Slot(down,row);
+            dragSide=slot.width;dragSpacing=tileHeight;dragOffset=slot.center-press;
+            if(chain.Length<L.h){chain=new Vector2[L.h];speed=new float[L.h];}
+            for(int j=0;j<dragCount;j++){chain[j]=Slot(down,row+j).center;speed[j]=0;}
+            Sound(Cue.Pick);
+        }
+        void Swing(){
+            // Keep the grip exact. Integrate each trailing link in short steps.
+            float dt=Mathf.Min(Time.unscaledDeltaTime,.05f);
+            int steps=Mathf.Max(1,Mathf.CeilToInt(dt*120));
+            float h=dt/steps;
+            Vector2 start=chain[0];
+            for(int k=1;k<=steps;k++){
+                chain[0]=Vector2.Lerp(start,pointer+dragOffset,(float)k/steps);
+                for(int j=1;j<dragCount;j++){
+                    Vector2 parent=chain[j-1];
+                    float dx=chain[j].x-parent.x;
+                    speed[j]-=(1100*dx+39*speed[j])*h;
+                    float limit=.44f*dragSpacing;
+                    dx=S.reducedMotion?0:Mathf.Clamp(dx+speed[j]*h,-limit,limit);
+                    if(Mathf.Abs(dx)>=limit)speed[j]=0;
+                    chain[j]=parent+new Vector2(dx,Mathf.Sqrt(dragSpacing*dragSpacing-dx*dx));
+                }
             }
         }
-        void LaunchEffect(Board before,int a,int b,int n,bool drag){
-            flyFrom=a;flyTo=b;flyCount=n;targetHeight=before.b[b].Length;hand=drag;
-            origin=drag?Grip(n-1):Slot(a,before.b[a].Length-n).center;
-            collecting=B.done>before.done;refilling=B.i>before.i;
-            flyTargetIndex=-1;
-            if(collecting){
-                string oldColors=before.Collection(L);
-                char wanted=before.b[b].Length>0?before.b[b][before.b[b].Length-1]:'0';
-                for(int j=before.done;j<L.k+L.q.Length;j++)if(TargetColor(j)==wanted){flyTargetIndex=j;break;}
-                if(flyTargetIndex<0)flyTargetIndex=before.done;
+        void ReturnCarry(int src,bool miss){
+            selected=hintTarget=-1;message=null;
+            if(miss)Sound(Cue.Miss);
+            if(S.reducedMotion)return;
+            extraFlight=false;thawing=null;
+            landed=arrived=flying=true;collecting=refilling=false;
+            flyFrom=flyTo=src;flyCount=dragCount;targetHeight=B.b[src].Length-dragCount;
+            flightTiles=B.b[src].Substring(targetHeight);
+            flightStart=Time.unscaledTime;travel=.18f;releaseTime=flightStart+travel;
+        }
+        void DrawHeld(){
+            var s=B.b[selected];
+            for(int j=dragCount-1;j>=0;j--){
+                string art=Tile(s[s.Length-dragCount+j]);
+                Vector2 p=chain[j];
+                ui.ImageAt(art,Center(p+Vector2.up*4,dragSide),new Color(.05f,.14f,.13f,.25f));
+                Art(art,Center(p,dragSide));
             }
+        }
+        void LaunchEffect(Board before,int a,int b,int n){
+            flyFrom=a;flyTo=b;flyCount=n;targetHeight=before.b[b].Length;
+            flightTiles=before.b[a].Substring(before.b[a].Length-n);
+            collecting=B.done>before.done;refilling=B.i>before.i;
+            extraFlight=entryPlayed=false;
+            oldRank=Rank(before,b);
+            flyTargetIndex=before.done;
+            thawing=before.moves==1&&Array.IndexOf(before.t,"I")>=0?before.t:null;
+            unlocking=collecting&&Array.IndexOf(before.t,"L")>=0?before.t:null;
+            unlockPlayed=false;
             landed=arrived=false;flightStart=Time.unscaledTime;
-            travel=S.reducedMotion?.08f:collecting?.66f:.16f;
+            travel=S.reducedMotion?.08f:refilling?RefillStart+EntryDuration:collecting?1.09f:thawing!=null?CrackEnd:.18f;
+            if(unlocking!=null&&!S.reducedMotion)travel=Mathf.Max(travel,UnlockStart+GardenGate.Duration);
+            if(S.settled&&!S.reducedMotion)travel=CoinEnd;
             releaseTime=flightStart+travel;flying=true;
         }
         void AdvanceEffects(){
-            if(!landed&&Age>=(S.reducedMotion?.04f:.12f)){Sound(collecting?Cue.Glass:Cue.Place);landed=true;}
-            if(collecting&&!arrived&&Age>=(S.reducedMotion?.07f:.45f)){
-                Sound(S.settled?Cue.Bloom:Cue.Turn);arrived=true;
+            if(collecting&&unlocking!=null&&!unlockPlayed&&Age>=(S.reducedMotion?.04f:UnlockStart)){
+                if(soundOn&&source&&unlockClip)source.PlayOneShot(unlockClip,.86f);
+                unlockPlayed=true;
+            }
+            if(Adding&&!entryPlayed&&(S.reducedMotion||Age>=EntryStart)){
+                if(soundOn&&source&&entryClip)source.PlayOneShot(entryClip,.78f);
+                entryPlayed=true;
+            }
+            if(!landed&&Age>=(S.reducedMotion?.04f:CrackStart)){
+                if(thawing!=null){
+                    if(soundOn&&source&&iceCrack)source.PlayOneShot(iceCrack,.83f);
+                }else Sound(collecting?Cue.Glass:Cue.Place);
+                landed=true;
+            }
+            if(collecting&&!arrived&&Age>=(S.reducedMotion?.07f:.84f)){
+                if(!refilling&&unlocking==null)Sound(S.settled?Cue.Bloom:Cue.Turn);
+                arrived=true;
             }
         }
         void DrawFlight(){
-            if(S.reducedMotion)return;
+            if(S.reducedMotion||extraFlight)return;
             float t=Age;
-            Vector2 goal=CollectionSlot(Mathf.Max(0,flyTargetIndex)).center;
-            string tile=Tiles[flyingColor];
+            var pane=CollectionSlot(Mathf.Max(0,flyTargetIndex));
+            Vector2 goal=pane.center;
+            Vector2 cap=new Vector2(refilling?viewport.x+(oldRank+.5f)*columnWidth-shift:Slot(flyTo,0).center.x,211);
+            float gather=Mathf.SmoothStep(0,1,(t-.29f)/.26f);
+
             for(int i=0;i<(collecting?L.h:flyCount);i++){
                 int row=collecting?i:targetHeight+i;
                 int j=row-targetHeight;
+                string tile=Tile(flightTiles[Mathf.Max(0,j)]);
                 var slot=Slot(flyTo,row);
                 var pos=slot.center;
                 float side=slot.width;
-                if(j>=0 && t<.16f){
-                    float a=Mathf.Clamp01((t-j*.006f)/.13f);
-                    a=1-(1-a)*(1-a);
-                    pos=Vector2.Lerp(origin+Vector2.up*j*(hand?dragSpacing:tileHeight),pos,a);
-                    pos.y-=Mathf.Sin(a*Mathf.PI)*18;
-                    if(hand)side=dragSide;
+                if(j>=0){
+                    float delay=.028f*j/Mathf.Max(1,flyCount-1);
+                    float a=Mathf.Clamp01((t-delay)/.124f);
+                    Vector2 start=chain[j];
+                    pos=Vector2.Lerp(start,pos,1-(1-a)*(1-a)*(1-a));
+                    float bounce=Mathf.Clamp01((t-delay-.082f)/.068f);
+                    float pulse=Mathf.Sin(Mathf.PI*bounce);
+                    pos.y+=pulse*side*.055f;
+                    side*=1+.055f*pulse;
                 }
                 if(collecting){
-                    float u=Mathf.Clamp01((t-.16f-.016f*(L.h-1-row))/.27f);
+                    float u=Mathf.SmoothStep(0,1,(t-.27f-.015f*row)/.21f);
                     if(u>=1)continue;
-                    pos=Vector2.Lerp(pos,goal,u*u*(3-2*u));
-                    pos.x+=Mathf.Sin(u*Mathf.PI)*(pos.x>195?28:-28);
-                    pos.y-=Mathf.Sin(u*Mathf.PI)*50;
-                    side*=1-.8f*u;
+                    float bloom=Mathf.Sin(Mathf.PI*Mathf.Clamp01((t-.15f)/.26f));
+                    pos=Vector2.Lerp(pos,cap,u);
+                    side*=(1+.18f*bloom)*(1-.74f*u);
                 }
                 Art(tile,Center(pos,side));
             }
             if(!collecting)return;
+            if(DelayedCollection){
+                float u=Mathf.SmoothStep(0,1,(t-.54f)/.30f);
+                Vector2 p=Vector2.Lerp(cap,goal,u);
+                p.y-=Mathf.Sin(Mathf.PI*u)*30;
+                float size=Mathf.Lerp(26,Mathf.Min(76,Slot(flyTo,0).width*1.45f),gather);
+                size=Mathf.Lerp(size,pane.width-4,u);
+                if(t<.27f)Box(R(cap.x-columnWidth/2+5,cap.y-14,columnWidth-10,28),Cream);
+                Art(Tile(flightTiles[0]),Center(p,size));
+            }
             if(Age>.10f&&Age<.52f){
                 for(int j=0;j<8;j++){
                     float a=(j/8f)*Mathf.PI*2;
@@ -149,16 +236,8 @@ namespace Garden
                     var c=new Color(1,.9f,.65f,1-Mathf.Clamp01(Age/.52f));ui.ImageAt("Spark",Center(p,9),c);
                 }
             }
-            if(refilling&&t>.46f){
-                for(int j=0;j<B.b[flyTo].Length;j++){
-                    Rect r=Slot(flyTo,j);
-                    float a=Mathf.Clamp01((t-.46f-j*.009f)/.15f);
-                    r.x=Mathf.Lerp(ui.Full.xMax+r.width+10,r.x,1-(1-a)*(1-a));
-                    ui.ImageAt(Tile(B.b[flyTo][j]),r,new Color(1,1,1,a));
-                }
-            }
             for(int j=0;j<(conserve?6:16);j++){
-                float u=(t-.37f-(j%4)*.017f)/.24f;
+                float u=(t-.79f-(j%4)*.017f)/.24f;
                 if(u<0||u>1)continue;
                 float angle=j*2.39996f,rad=(27+j%5*8)*Mathf.Sqrt(u);
                 var p=goal+new Vector2(Mathf.Cos(angle)*rad,Mathf.Sin(angle)*rad*.72f+24*u*u);

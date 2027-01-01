@@ -26,7 +26,7 @@ namespace Garden
             Box(ui.Full,new Color(.04f,.20f,.18f,.14f));
             float y=(H-646)/2;
             Face(R(18,12,99,36),Pine);
-            ui.ImageAt("coin",R(23,17,25,25),Gold);
+            Art("coin",R(21,15,29,29));
             Text(S.coins.ToString(),R(48,12,66,36),17,Cream);
             Button(R(272,9,100,43),"Settings",OpenSettings);
             Face(R(35,y+64,320,428),Cream);
@@ -74,7 +74,7 @@ namespace Garden
                 hapticOn=!hapticOn;PlayerPrefs.SetInt("touch",hapticOn?1:0);PlayerPrefs.Save();Sound(Cue.Place);
             });
             Option(2,S.reducedMotion?"Motion: reduced":"Motion: full",()=>session.Settings(!S.reducedMotion));
-            Option(3,"Privacy & ads",()=>{privacyBack=sheet;sheet=Sheet.Privacy;});
+            Option(3,"Privacy",()=>{privacyBack=sheet;sheet=Sheet.Privacy;});
             Option(4,"Done",()=>sheet=settingsBack);
         }
     }

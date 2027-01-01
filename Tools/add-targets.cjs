@@ -10,6 +10,8 @@ function targetsFor(level) {
     state = next
   }
   if (targets.length !== level.k + level.q.length) throw new Error(`target count mismatch in ${level.id}`)
+  // The only open spare would require a color hidden entirely in mist.
+  if (level.id === 'C2-e0d16fd9872019bf') [targets[3], targets[5]] = [targets[5], targets[3]]
   return targets
 }
 function updatePack(file, includePaths, sourceMap) {

@@ -26,7 +26,7 @@ namespace Garden
         Action pressed;
         Rect pressedRect;
         float releaseTime;
-        int flyingColor;
+        string flightTiles;
         int flyTargetIndex=-1;
         float flightStart;
         bool flying;
@@ -37,13 +37,13 @@ namespace Garden
         static readonly string[] ToolNames={"Undo","Hint","Extra","Reveal"};
         static readonly string[] ToolIcons={"undo","hint","extra","reveal"};
         static readonly string[] Lessons={
-            "Tap stack 1, then tap stack 4 to move the pair.",
+            "Drag the bottom pair to the highlighted empty stack.",
             "Undo restores your previous move, including a refill.",
-            "Need a move? Hint can suggest a safe next step.",
+            "Use Hint to see which pieces to drag next.",
             "A mist tile reveals its color when it reaches the top.",
             "Extra adds an empty stack for this attempt.",
             "Reveal uncovers one mist tile, starting on the left.",
-            "Ice melts after two valid moves.",
+            "Drag twice successfully to break the ice.",
             "Match a set to bring in the next stack from the queue.",
             "An OUT stack accepts tiles only after you empty it.",
             "Complete one set to open the locked stack."
@@ -75,8 +75,8 @@ namespace Garden
         void OnDestroy(){ui?.Dispose();DisposeFeedback();}
         void OnApplicationPause(bool pause){if(pause)Interrupt();}
         void OnApplicationFocus(bool focused){if(!focused)Interrupt();}
-        void Interrupt(){CancelInput();flying=false;selected=-1;hintTarget=-1;shakeUntil=0;}
-        void CancelInput(){pressed=null;down=finger=-1;dragging=scrolling=false;dirty=true;}
+        void Interrupt(){if(HintVisible)message=null;CancelInput();flying=false;selected=-1;hintTarget=-1;}
+        void CancelInput(){highlightedColumn=-1;if(dragging)selected=-1;pressed=null;down=finger=-1;dragging=scrolling=false;dirty=true;}
         void Resize(Rect safe,int width,int height)
         {
             lastSafe=safe;lastWidth=width;lastHeight=height;
@@ -98,6 +98,7 @@ namespace Garden
         void ResetView()
         {
             CancelInput();selected=hintTarget=-1;shift=0;message=null;
+            victoryStart=Time.unscaledTime;
             sheet=S.settled?Sheet.Win:session.Stuck?Sheet.Dead:Sheet.Play;
             guide=-1;
             if(sheet!=Sheet.Play)return;
@@ -124,10 +125,13 @@ namespace Garden
                 Resize(Screen.safeArea,Screen.width,Screen.height);
             if(flying){
                 AdvanceEffects();
-                if(Time.unscaledTime>=releaseTime)flying=false;
+                if(Time.unscaledTime>=releaseTime){
+                    flying=false;
+                    if(sheet==Sheet.Win)victoryStart=Time.unscaledTime;
+                }
                 dirty=true;
             }
-            if(shakeUntil!=0){dirty=true;if(Time.unscaledTime>=shakeUntil)shakeUntil=0;}
+            if(sheet==Sheet.Win&&!flying&&!S.reducedMotion&&VictoryAge<4.1f)dirty=true;
             UpdateAds();
             if(!thinking&&!flying&&!adShowing){
                 if(Input.touchCount>0){
@@ -147,18 +151,31 @@ namespace Garden
                     if(Input.GetMouseButtonUp(0))Release(pos);
                 }
             }
+            if(highlightedColumn>=0&&!dragging){
+                if(HighlightStrength()<=0)highlightedColumn=-1;
+                dirty=true;
+            }
+            if(HintVisible&&!S.reducedMotion)dirty=true;
             if(dirty)Paint();
         }
         int Column(Vector2 pos)
         {
             if(!viewport.Contains(pos))return -1;
             int i=Mathf.FloorToInt((pos.x-viewport.x+shift)/columnWidth);
-            return i>=0&&i<B.b.Length?i:-1;
+            for(int k=0;k<B.b.Length;k++){
+                int col=B.ColumnAt(k);
+                if(B.Cap(L,col)=='-')continue;
+                if(i--==0)return col;
+            }
+            return -1;
         }
         bool Source(int i)=>i>=0&&B.b[i].Length>0&&B.t[i]!="I"&&B.t[i]!="L";
         void Press(Vector2 pos)
         {
             pressed=null;dragging=scrolling=false;down=-1;press=pointer=pos;initialShift=shift;
+            if(HintVisible){
+                selected=hintTarget=-1;message=null;dirty=true;
+            }
             for(int i=buttons.Count-1;i>=0;i--){
                 if(!buttons[i].area.Contains(pos))continue;
                 pressed=buttons[i].action;pressedRect=buttons[i].area;return;
@@ -168,13 +185,15 @@ namespace Garden
         void Drag(Vector2 pos)
         {
             if(down<0||sheet!=Sheet.Play||pressed!=null)return;
-            if(pointer==pos&&maxShift==0)return;
+            if(!dragging&&pointer==pos&&maxShift==0)return;
             pointer=pos;
-            if(Vector2.Distance(press,pos)<8&&!dragging&&!scrolling)return;
+            if(Vector2.Distance(press,pos)<3&&!dragging&&!scrolling)return;
             if(!dragging&&!scrolling){
-                if(Source(down)){dragging=true;selected=down;hintTarget=-1;dragSide=Slot(down,B.b[down].Length-1).width;dragSpacing=tileHeight;dragOffset=Slot(down,B.b[down].Length-1).center-press;Sound(Cue.Pick);}
+                int row=Mathf.FloorToInt((press.y-firstRow)/tileHeight+.5f);
+                if(Source(down)&&row>=0&&row<B.b[down].Length)BeginCarry(row);
                 else scrolling=true;
             }
+            if(dragging)Swing();
             if(scrolling)shift=Mathf.Clamp(initialShift+press.x-pos.x,0,maxShift);
             else if(maxShift>0){
                 int sign=pos.x<viewport.x+20?-1:pos.x>viewport.xMax-20?1:0;
@@ -191,38 +210,29 @@ namespace Garden
             }
             if(sheet!=Sheet.Play||down<0)return;
             int src=down,dst=Column(pos);bool wasDrag=dragging,wasScroll=scrolling;
+            if(wasDrag){
+                highlightPeak=HighlightStrength();highlightStart=Time.unscaledTime;
+                if(S.reducedMotion)highlightedColumn=-1;
+            }
             down=-1;dragging=scrolling=false;dirty=true;
             if(wasScroll){SnapScroll();return;}
-            if(wasDrag){
-                pointer=pos;SnapScroll();
-                if(dst<0 && pos.y>=viewport.y-20 && pos.y<=viewport.yMax+20 && pos.x>=viewport.x-12 && pos.x<=viewport.xMax+12)
-                    dst=Column(new Vector2(Mathf.Clamp(pos.x,viewport.x+1,viewport.xMax-1),Mathf.Clamp(pos.y,viewport.y+1,viewport.yMax-1)));
+            if(!wasDrag)return;
+            pointer=pos;SnapScroll();
+            if(dst<0 && pos.y>=viewport.y-20 && pos.y<=viewport.yMax+20 && pos.x>=viewport.x-12 && pos.x<=viewport.xMax+12)
+                dst=Column(new Vector2(Mathf.Clamp(pos.x,viewport.x+1,viewport.xMax-1),Mathf.Clamp(pos.y,viewport.y+1,viewport.yMax-1)));
+            if(dst<0||B.Amount(L,src,dst,dragCount)==0){
+                ReturnCarry(src,dst>=0&&src!=dst);return;
             }
-            if(dst<0){selected=-1;message=null;return;}
-            if(wasDrag){
-                if(src==dst){selected=-1;return;}
-                Try(()=>Transfer(src,dst,true));return;
-            }
-            if(src!=dst)return;
-            if(selected==dst){selected=hintTarget=-1;message=null;return;}
-            if(selected<0){
-                if(Source(dst)){selected=dst;message=null;Sound(Cue.Pick);}
-                else message="Choose an open stack with tiles.";
-                return;
-            }
-            Try(()=>Transfer(selected,dst));
+            Try(()=>Transfer(src,dst));
         }
-        void Transfer(int a,int b,bool fromDrag=false)
+        void Transfer(int a,int b)
         {
-            int count=B.Amount(L,a,b);
-            if(count==0){message="Choose an empty stack or a matching top.";Reject(a);return;}
             int old=B.done,queue=B.i;
-            flyingColor=B.b[a][B.b[a].Length-1]-'0';
             var before=B.Copy();
             DismissGuide();
-            if(!session.Move(a,b))return;
+            if(!session.Move(a,b,dragCount))return;
             selected=hintTarget=-1;message=B.i>queue?"Fresh tiles have arrived.":B.done>old?"Set collected!":null;
-            LaunchEffect(before,a,b,count,fromDrag);
+            LaunchEffect(before,a,b,dragCount);
             if(S.settled){sheet=Sheet.Win;OnWin();}
             else if(session.Stuck)sheet=Sheet.Dead;
             else if(S.stage==2&&B.moves==1&&(S.tutorialFlags&2)==0)guide=1;
@@ -236,9 +246,10 @@ namespace Garden
         void ApplyTool(Tool tool)
         {
             if(tool==Tool.Hint){RequestHint();return;}
+            float previousShift=shift;
             if(!session.Use(tool,S))return;
             ResetView();
-            if(tool==Tool.Extra)shift=10000;
+            if(tool==Tool.Extra)StartExtra(previousShift);
             message=tool==Tool.Reveal?"Mist lifted.":tool==Tool.Extra?"One more stack is open.":"Move restored.";
         }
         async void RequestHint()
@@ -249,8 +260,7 @@ namespace Garden
                 var move=await Task.Run(()=>HintSearch.Find(level,snapshot));
                 if(!this||state!=S)return;
                 if(session.Use(Tool.Hint,state,move.from,move.to)){
-                    selected=move.from;hintTarget=move.to;
-                    message=$"Move stack {selected+1} to {hintTarget+1}.";
+                    ShowHint(move.from,move.to);
                 }else message="No route found. No hint spent.";
             }catch(Exception e){if(this)Error(e);}
             finally{thinking=false;dirty=true;}

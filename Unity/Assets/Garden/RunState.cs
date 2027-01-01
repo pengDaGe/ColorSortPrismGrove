@@ -134,6 +134,11 @@ namespace Garden
         {
             if(b?.b==null || b.t==null || b.t.Length!=b.b.Length || b.b.Length<l.b.Length ||
                 b.b.Length>l.b.Length+1 || b.moves<0 || b.done<0 || b.i!=Math.Min(b.done,l.q.Length))return false;
+            if(b.order!=null&&b.order.Length>0){
+                if(b.order.Length<l.b.Length||b.order.Length>b.b.Length)return false;
+                for(int j=0;j<b.order.Length;j++)
+                    if((uint)b.order[j]>=b.order.Length||Array.IndexOf(b.order,b.order[j])!=j)return false;
+            }
             int blocks=0;
             for(int j=0;j<b.b.Length;j++){
                 string col=b.b[j], tag=b.t[j];
@@ -156,13 +161,13 @@ namespace Garden
             store?.Write(next);
             State=next;
         }
-        public bool Move(int a,int b)
+        public bool Move(int a,int b,int take=0)
         {
-            if(State.settled || State.board.Amount(Current,a,b)==0)return false;
+            if(State.settled || State.board.Amount(Current,a,b,take)==0)return false;
             var next=State.Copy();
             next.undo.Add(State.board);
             if(next.undo.Count>Rules.props.undo.limit)next.undo.RemoveAt(0);
-            next.board.Move(Current,a,b);
+            next.board.Move(Current,a,b,take);
             if(next.board.Won(Current)){
                 next.settled=true;
                 next.reward=Rules.win+(next.stage%Rules.rhythm.period==0? Rules.peakExtra:0);
@@ -188,24 +193,6 @@ namespace Garden
         public void Settings(bool reduced,int seen=0)
         {
             var next=State.Copy();next.reducedMotion=reduced;next.tutorialFlags |= seen;Commit(next);
-        }
-        public void RecordAd(bool reward,int stage,long now,int kind,int coins=0)
-        {
-            if(stage<1 || stage>State.stage)return;
-            var s=State.Copy();
-            int day=(int)(now/86400);
-            if(s.adDay<day){s.adDay=day;s.rewardViews=0;s.interViews=0;}
-            if(kind==0 && reward) s.attemptedStage=stage;
-            else if(kind==1){
-                if(reward)s.rewardViews++;
-                else {s.interViews++;s.lastInterStage=stage;}
-            } else if(kind==2 && reward && s.attemptedStage==stage && stage>s.paidStage && coins>0 && coins<=50){
-                s.coins+=coins;s.paidStage=stage;
-            } else if(kind==3){
-                if(reward)s.lastRewardClose=now;
-                else s.lastInterClose=now;
-            }else return;
-            Commit(s);
         }
         public Prop Price(Tool t)
         {
@@ -234,7 +221,10 @@ namespace Garden
                     int i=next.undo.Count-1;next.board=next.undo[i];next.undo.RemoveAt(i);break;
                 case Tool.Extra:
                     Array.Resize(ref b.b,b.b.Length+1);Array.Resize(ref b.t,b.t.Length+1);
-                    b.b[b.b.Length-1]="";b.t[b.t.Length-1]="";next.undo.Clear();break;
+                    b.b[b.b.Length-1]="";b.t[b.t.Length-1]="";
+                    b.extraLayoutSlots=0;
+                    for(int slotIndex=0;slotIndex<b.b.Length;slotIndex++)if(b.Cap(Current,slotIndex)!='-')b.extraLayoutSlots++;
+                    next.undo.Clear();break;
                 case Tool.Reveal:
                     int j=Array.FindIndex(b.b,c=>c.IndexOfAny(Hidden)>=0);
                     char[] col=b.b[j].ToCharArray();int at=b.b[j].LastIndexOfAny(Hidden);

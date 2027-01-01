@@ -23,7 +23,7 @@ namespace Garden
             void Push(Board s,int g,int a,int b){
                 var cols=new string[s.b.Length];int open=0,mix=0;
                 for(int i=0;i<cols.Length;i++){
-                    var c=s.b[i];cols[i]=s.t[i]+c;if(c.Length>0)open++;
+                    var c=s.b[i];cols[i]=s.Cap(level,i)+s.t[i]+c;if(c.Length>0)open++;
                     for(int j=1;j<c.Length;j++)if(c[j]!=c[j-1])mix++;
                 }
                 Array.Sort(cols,StringComparer.Ordinal);
@@ -43,12 +43,12 @@ namespace Garden
                 bool ice=Array.IndexOf(s.t,"I")>=0;
                 var sources=new HashSet<string>();
                 for(int i=0;i<s.b.Length;i++){
-                    if(s.b[i]==""||!sources.Add(s.t[i]+s.b[i]))continue;
+                    if(s.b[i]==""||!sources.Add(s.Cap(level,i)+s.t[i]+s.b[i]))continue;
                     var dest=new HashSet<string>();
                     for(int j=0;j<s.b.Length;j++){
                         int n=s.Amount(level,i,j);
-                        if(n==0||!dest.Add(s.b[j]))continue;
-                        if(!ice&&s.t[i]==""&&s.b[j]==""&&n==s.b[i].Length)continue;
+                        if(n==0||!dest.Add(s.Cap(level,j)+s.b[j]))continue;
+                        if(s.Cap(level,i)==s.Cap(level,j)&&!ice&&s.t[i]==""&&s.b[j]==""&&n==s.b[i].Length)continue;
                         Board b=s.Copy();b.Move(level,i,j);
                         Push(b,node.g+1,node.g==0?i:node.a,node.g==0?j:node.b);
                     }

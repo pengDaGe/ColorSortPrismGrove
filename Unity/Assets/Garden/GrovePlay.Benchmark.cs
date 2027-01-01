@@ -30,7 +30,8 @@ namespace Garden
                         // Synthetic near-complete stack, entirely isolated from the live save.
                         S.board.b=new[]{"00","00","1212","2121",""};
                         S.board.t=new[]{"","","","",""};
-                        Transfer(0,1);
+                        S.board.caps="102..";
+                        Press(Slot(0,0).center);Drag(Slot(1,0).center);Release(Slot(1,0).center);
                     }
                     var samples=new float[240];double elapsed=0;
                     int moves=0;
@@ -42,7 +43,8 @@ namespace Garden
                         if(phase==2){
                             if(Time.unscaledTime>=releaseTime){
                                 S.board=new Board(L){b=new[]{"00","00","1212","2121",""},t=new[]{"","","","",""}};
-                                Transfer(0,1);moves++;
+                                S.board.caps="102..";
+                                Press(Slot(0,0).center);Drag(Slot(1,0).center);Release(Slot(1,0).center);moves++;
                             }
                             AdvanceEffects();Paint();
                         }

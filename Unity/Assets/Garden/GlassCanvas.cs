@@ -8,6 +8,9 @@ namespace Garden
     internal sealed class GlassCanvas
     {
         readonly RectTransform root;
+        readonly List<FrostPane> frost=new List<FrostPane>();
+        readonly List<GardenGate> gates=new List<GardenGate>();
+        int gateCount,frostCount;
         readonly List<Image> images = new List<Image>();
         readonly List<Text> labels = new List<Text>();
         readonly Dictionary<string,Sprite> sprites = new Dictionary<string,Sprite>();
@@ -41,15 +44,17 @@ namespace Garden
             canvas.scaleFactor=scale;
         }
         public Vector2 Local(Vector2 p)=>new Vector2((p.x-safe.x)/scale,(safe.yMax-p.y)/scale);
-        public void Begin(){ imageCount=0;textCount=0;layer=0; }
+        public void Begin(){ gateCount=frostCount=0;imageCount=0;textCount=0;layer=0; }
         public void End(){
+            for(int i=gateCount;i<gates.Count;i++)gates[i].gameObject.SetActive(false);
+            for(int i=frostCount;i<frost.Count;i++)frost[i].gameObject.SetActive(false);
             for(int i=imageCount;i<images.Count;i++)images[i].gameObject.SetActive(false);
             for(int i=textCount;i<labels.Count;i++)labels[i].gameObject.SetActive(false);
         }
         T Item<T>(List<T> pool,int index,Rect rect,Color color) where T:Graphic
         {
             if(index==pool.Count){
-                var o=new GameObject(typeof(T).Name,typeof(RectTransform),typeof(T));
+                var o=new GameObject(typeof(T).Name,typeof(RectTransform),typeof(CanvasRenderer),typeof(T));
                 o.transform.SetParent(root,false);
                 var g=o.GetComponent<T>();g.raycastTarget=false;pool.Add(g);
                 g.rectTransform.anchorMin=g.rectTransform.anchorMax=g.rectTransform.pivot=Vector2.up;
@@ -62,7 +67,13 @@ namespace Garden
             tr.sizeDelta=rect.size;
             return el;
         }
-        public void ImageAt(string name,Rect rect,Color color)
+        public void Gate(Rect rect,float elapsed){
+            Item(gates,gateCount++,rect,Color.white).Show(elapsed);
+        }
+        public void Ice(Rect rect,int capacity,float elapsed){
+            Item(frost,frostCount++,rect,Color.white).Show(capacity,elapsed);
+        }
+        public void ImageAt(string name,Rect rect,Color color,float tilt=0)
         {
             if(!sprites.TryGetValue(name,out var sprite)){
                 var tex=Resources.Load<Texture2D>("Glass/"+name);
@@ -71,6 +82,12 @@ namespace Garden
                 sprites[name]=sprite;
             }
             var im=Item(images,imageCount++,rect,color);
+            var tr=im.rectTransform;
+            tr.localRotation=Quaternion.Euler(0,0,-tilt);
+            if(tilt!=0){
+                Vector3 tip=new Vector3(rect.width*.105f,-rect.height*.24f);
+                tr.anchoredPosition+=(Vector2)(tip-tr.localRotation*tip);
+            }
             im.sprite=sprite;im.type=name=="Panel"?Image.Type.Sliced:Image.Type.Simple;
             im.pixelsPerUnitMultiplier=6;
         }

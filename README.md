@@ -7,13 +7,13 @@
 
 Unity Hub 添加 Unity 文件夹，使用 6000.7.1f1 打开 Assets/Garden/Play.unity，选择竖屏 Game 视图后按 Play。界面在运行时挂到 Morning Glasshouse，编辑模式下只会看到相机和控制器。点击第 1 列再点第 4 列，或将第 1 列拖到第 4 列。集齐整列同色即收集。首个补给关是第 12 关。
 
-本地构建在 Builds 下，未纳入版本库。Mac 新版为 Prism Grove Garden.app。常规 iOS 导出使用 iOS-Garden/Unity-iPhone.xcodeproj，开发签名测试版使用 PhoneQA/Unity-iPhone.xcodeproj。新检出工程先运行 bash Tools/prepare-ads.sh。参见 [新版真机与广告接入](Docs/08%20第二阶段真机与广告接入.md)。未提交商店。
+本地构建在 Builds 下，未纳入版本库。Mac 新版为 Prism Grove Garden.app。常规 iOS 导出使用 iOS-Garden/Unity-iPhone.xcodeproj，开发签名测试版使用 PhoneQA/Unity-iPhone.xcodeproj。当前版本不包含广告 SDK、广告网络请求或广告入口；后续版本如确定商业化方案，再按 [广告扩展预留说明](Docs/04%20广告变现策略与远程配置设计.md) 接入。未提交商店。
 
 ## 开发入口
 1. [完整 PRD](Docs/01%20游戏完整产品需求文档%20PRD.md)
 2. [关卡与自动求解](Docs/02%20关卡生成算法与自动求解器设计.md)
 3. [玩家分档](Docs/03%20动态难度%20DDA%20与玩家分层设计.md)
-4. [广告与远程配置](Docs/04%20广告变现策略与远程配置设计.md)
+4. [广告扩展预留说明](Docs/04%20广告变现策略与远程配置设计.md)
 5. [经济与道具模拟表](Docs/05%20金币经济与道具数值模拟表.html)
 6. [美术与交互](Docs/06%20美术资源清单与交互动效规范.md)
 7. [Unity 与提审任务](Docs/07%20Unity%20技术架构与开发任务拆分.md)
