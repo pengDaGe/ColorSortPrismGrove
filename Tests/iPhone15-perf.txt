@@ -1,0 +1,4 @@
+GROVE_PERF iPhone15,4 1179x2556 safe=(x:0.00, y:102.00, width:1179.00, height:2277.00) 6000.7.1f1 target=60 lowPower=False thermal=0 refresh=60
+GROVE_PERF home n=240 fps=60.1 p50=16.64ms p95=16.68ms max=16.73ms slow33=0 drawCPU=0.000ms cycles=0
+GROVE_PERF drag n=240 fps=60.1 p50=16.64ms p95=16.70ms max=16.75ms slow33=0 drawCPU=0.509ms cycles=0
+GROVE_PERF collect n=240 fps=60.1 p50=16.64ms p95=16.70ms max=16.79ms slow33=0 drawCPU=0.801ms cycles=7

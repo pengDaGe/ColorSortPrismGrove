@@ -11,6 +11,7 @@
 - [x] 集成 Google Mobile Ads 与 UMP，官方测试位、配置解析、版本与缓存、关卡冷却和奖励去重。默认未部署服务器或商业广告。记录见 Docs/08。
 
 ## 验证入口
+- [x] 2027-01-01 最新 QA 构建在正常温度 iPhone 15 上完成 720 帧短测，三段平均 60.1 FPS，详见 Docs/08。仍需长局与人工触感验收。
 - 关闭编辑器后在项目根目录运行 unity run Unity -- -nographics -executeMethod Garden.BuildGarden.Full 。预期日志有 GARDEN_OK、SESSION_OK、INPUT_ROUTE_OK、GARDEN_UI_OK、GARDEN_RELEASE_DATA_OK。输入为合成按下、拖动、抬起事件，不代替系统触控测试。Editor 校验从项目外层读取 Tests/paths.tsv，正式游戏只读 Resources/Campaign。
 - 构建 Mac 与 iOS 分别使用 unity build Unity --target StandaloneOSX --execute-method Garden.BuildGarden.Preview 和 unity build Unity --target iOS --execute-method Garden.BuildGarden.BuildIOS。先备份需要保留的本地 Builds 产物与 Xcode 设置。
 - Tools/DrawGarden.cjs 使用 sharp 渲染原创矢量图。美术已入库，正常开发无需运行生成器。
