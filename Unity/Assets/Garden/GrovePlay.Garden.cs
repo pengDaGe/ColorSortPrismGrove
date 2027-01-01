@@ -19,7 +19,8 @@ namespace Garden
         }
         void OpenSettings(){settingsBack=sheet;sheet=Sheet.Settings;}
         void Gallery(){
-            bool home=sheet==Sheet.Garden;
+            // Home and the completed-game page always reflect the player's current chapter.
+            chapter=CurrentGarden;
             int lit=Lit(chapter);
             bool complete=Completed==session.Total;
             Box(ui.Full,new Color(.04f,.20f,.18f,.14f));
@@ -27,10 +28,10 @@ namespace Garden
             Face(R(18,12,99,36),Pine);
             ui.ImageAt("coin",R(23,17,25,25),Gold);
             Text(S.coins.ToString(),R(48,12,66,36),17,Cream);
-            Button(R(272,9,100,43),home?"Settings":"Home",home?(Action)OpenSettings:OpenGarden);
+            Button(R(272,9,100,43),"Settings",OpenSettings);
             Face(R(35,y+64,320,428),Cream);
-            Text(home?"C O L O R   S O R T":"Y O U R   C O L L E C T I O N",R(44,y+80,302,21),12,Sea);
-            Text(home?"Prism Grove":"Glass Gardens",R(38,y+98,314,47),34,Pine);
+            Text("C O L O R   S O R T",R(44,y+80,302,21),12,Sea);
+            Text("Prism Grove",R(38,y+98,314,47),34,Pine);
             var tint=Color.HSVToRGB((chapter/5)*.124f,.17f,1);
             var panel=R(66,y+147,258,258);
             ui.ImageAt("Vista"+chapter%5,panel,tint);
@@ -39,26 +40,25 @@ namespace Garden
                 float px=76+col*48,py=y+155+row*48;
                 if(row==0){px=125+col*28;py=y+179;}
                 if(j>=lit){
-                    Box(R(px,py,row==0?26:46,row==0?22:46),new Color(.14f,.27f,.31f,home?.22f:.56f));
+                    Box(R(px,py,row==0?26:46,row==0?22:46),new Color(.14f,.27f,.31f,.22f));
                 }else ui.ImageAt("Spark",R(px+(row==0?4:14),py+(row==0?2:14),18,18),Color.white);
             }
-            if(!home){
-                if(chapter>0)Button(R(39,y+246,45,48),"<",()=>{chapter--;Sound(Cue.Turn);});
-                if(chapter<Chapters-1)Button(R(306,y+246,45,48),">",()=>{chapter++;Sound(Cue.Turn);});
-            }
             Text(GardenName(chapter),R(42,y+404,306,32),22,Pine);
-            Text("Chapter "+(chapter+1)+" / "+Chapters+"    •    "+lit+" / 25 panes",R(41,y+437,308,26),15,Muted);
+            Text("Chapter "+(chapter+1)+"    •    "+lit+" / 25 panes",R(41,y+437,308,26),15,Muted);
             Box(R(78,y+469,234,7),new Color32(212,222,206,255));
             if(lit>0)Box(R(78,y+469,234*lit/25f,7),Sea);
-            if(home){
-                string action=complete?"All gardens complete":S.settled?"Level "+S.stage+" results":(B.moves>0?"Resume":"Play")+" level "+S.stage;
-                Button(R(58,y+514,274,56),action,()=>{Sound(Cue.Turn);if(complete)sheet=Sheet.End;else ResetView();});
-                Button(R(58,y+585,274,46),"Collection    "+(Completed/25)+" / "+Chapters,()=>{sheet=Sheet.Album;Sound(Cue.Turn);},true);
-            }else{
-                Face(R(40,y+512,310,114),Pine);
-                Text(lit==25?"Garden restored":lit==0?"Waiting for light":"Growing your garden",R(45,y+519,300,31),18,Gold);
-                Text("Levels "+(chapter*25+1)+" - "+Math.Min((chapter+1)*25,session.Total),R(45,y+552,300,26),16,Cream);
-                Text("Each new level lights one pane.",R(45,y+581,300,31),14,Cream,false);
+            var play=R(44,y+526,302,82);
+            Face(R(play.x+1,play.y+7,play.width-2,play.height),Wood);
+            Box(play,new Color32(255,183,61,255));
+            Box(R(play.x+4,play.y+3,play.width-8,play.height-9),new Color32(255,221,124,255));
+            Box(R(play.x+16,play.y+7,play.width-32,4),new Color(1,1,1,.55f));
+            string action=complete?"Complete":S.settled?"Results":B.moves>0?"Resume":"Play";
+            Text(action,R(78,play.y+7,234,40),30,Pine);
+            Text(complete?"All levels cleared":"Level "+S.stage,R(78,play.y+46,234,27),16,Wood);
+            if(!complete){
+                ui.ImageAt("Spark",R(play.x-5,play.y-10,25,25),Color.white);
+                ui.ImageAt("Spark",R(play.xMax-12,play.y+8,19,19),Cream);
+                buttons.Add((play,()=>{Sound(Cue.Turn);ResetView();}));
             }
         }
         void SettingsPanel(float y)

@@ -53,10 +53,9 @@ namespace Garden
             Require(S.coins==700 && (session.Total==12?sheet==Sheet.End:S.stage==13),"12-level acceptance");
             OpenGarden();Paint();
             Require(Lit(0)==12&&Lit(1)==0,"chapter progress");
-            Tap(new Vector2(195,(H-646)/2+606));Require(sheet==Sheet.Album,"collection");
-            Tap(new Vector2(321,(H-646)/2+265));Require(chapter==1&&Lit(chapter)==0,"preview");
-            Tap(new Vector2(320,28));Require(sheet==Sheet.Garden,"home");
-            Tap(new Vector2(195,(H-646)/2+540));Require(sheet==Sheet.Play,"continue game");
+            Require(buttons.Count==2,"home only settings and play");
+            Tap(new Vector2(195,(H-646)/2+618));Require(sheet==Sheet.Garden&&chapter==CurrentGarden,"no collection entry");
+            Tap(new Vector2(195,(H-646)/2+568));Require(sheet==Sheet.Play,"continue game");
             Debug.Log("INPUT_ROUTE_OK levels=12 actions="+total);
         }
         public void PreviewHome(){OpenGarden();Paint();}
