@@ -56,8 +56,7 @@ function legal(x,s,a,j){
  if(!int(a,0,s.b.length-1)||!int(j,0,s.b.length-1)||j===a||s.t[j]||['I','L'].includes(s.t[a]))return 0
  const from=s.b[a],to=s.b[j]
  if(!from||to.length>=x.h||to&&top(from)!==top(to))return 0
- let n=1;while(n<from.length&&from[from.length-1-n]===top(from))n++
- return Math.min(n,x.h-to.length)
+ return from.length+to.length<=x.h?from.length:0
 }
 function step(x,s,a,j){
  let n=legal(x,s,a,j);if(!n)return null
@@ -65,7 +64,7 @@ function step(x,s,a,j){
  b[j]+=b[a].slice(-n);b[a]=b[a].slice(0,-n)
  if(b[a]&&top(b[a])>='a')b[a]=b[a].slice(0,-1)+color(top(b[a]))
  if(!b[a]&&t[a]==='O')t[a]=''
- if(b[j].length===x.h&&full(b[j])){
+ if(b[j].length===x.h&&full(b[j])&&x.targets&&i<x.targets.length&&x.targets[i]===top(b[j])){
   done++;b[j]=i<x.q.length?x.q[i++]:''
  }
  for(let p=0;p<t.length;p++)if(t[p]==='I'&&moves>=2||t[p]==='L'&&done>=1)t[p]=''

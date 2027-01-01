@@ -37,9 +37,11 @@ namespace Garden {
   if(s.Length==0||d.Length>=l.h)return 0;
   char c=s[s.Length-1];
   if(d.Length>0&&d[d.Length-1]!=c)return 0;
-  int n=1;
-  while(n<s.Length&&n+d.Length<l.h&&s[s.Length-n-1]==c)n++;
-  return n;
+  // Drag the complete glass column, including mixed-color contents.
+  // An empty destination accepts the whole stack; a filled destination must
+  // match the dragged column's top color and have enough free capacity.
+  if (d.Length==0) return s.Length<=l.h ? s.Length : 0;
+  return s.Length+d.Length<=l.h ? s.Length : 0;
  }
  public bool HasMove(Level l){
   for(int a=0;a<b.Length;a++)for(int j=0;j<b.Length;j++)if(Amount(l,a,j)>0)return true;
@@ -53,7 +55,7 @@ namespace Garden {
   if(s.Length>0&&s[s.Length-1]>='a')s=s.Substring(0,s.Length-1)+(char)('0'+s[s.Length-1]-'a');
   b[from]=s;
   if(s.Length==0&&t[from]=="O")t[from]="";
-  if(d==new string(c,l.h) && (l.targets==null || i>=l.targets.Length || l.targets[i]==c.ToString())){
+  if(d==new string(c,l.h) && l.targets!=null && i<l.targets.Length && l.targets[i]==c.ToString()){
    // The pre-move board includes the completed target; calculate from its final state.
    string prior=collected;
    done++;d=i<l.q.Length?l.q[i++]:"";
