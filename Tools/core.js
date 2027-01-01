@@ -21,9 +21,10 @@ function config(c){
  return c
 }
 function validate(x){
- const {h,k,b,q,t}=x
+ const {h,k,b,q,t,targets}=x
  ok(int(h,3,6)&&int(k,3,8)&&Array.isArray(b)&&int(b.length,k+1,k+3)&&Array.isArray(t)&&t.length===b.length,'棋盘需 3–8 色、容量 3–6，另留 1–3 列')
  ok(Array.isArray(q)&&int(q.length,0,8)&&q.length%2===0,'补给必须为 0–4 批，每批 2 列')
+ if(targets!=null)ok(Array.isArray(targets)&&targets.length===k+q.length&&targets.every(c=>Number.isInteger(+c)&&+c>=0&&+c<k),'targets 必须覆盖所有收集顺序')
  const inventory=Array(k).fill(0)
  for(const [i,s] of [...b,...q].entries()){
   ok(typeof s==='string'&&(s.length===h||!s&&i<b.length),'初始列需装满或留空，补给列必须满')
@@ -36,7 +37,7 @@ function validate(x){
  ok(inventory.every(v=>v>0&&v%h===0),'每种颜色的初始与补给总数必须为容量的正整数倍')
  return true
 }
-function layout(x){return {h:x.h,k:x.k,b:x.b.slice(),q:x.q.slice(),t:x.t.slice()}}
+function layout(x){return {h:x.h,k:x.k,b:x.b.slice(),q:x.q.slice(),t:x.t.slice(),...(x.targets?{targets:x.targets.slice()}:{})}}
 function init(x){return {b:x.b.slice(),t:x.t.slice(),i:0,done:0,moves:0}}
 function identity(x){
  // Canonicalize color names and column order. Refill order is significant.

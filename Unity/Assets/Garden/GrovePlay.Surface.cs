@@ -75,6 +75,7 @@ namespace Garden
             return R(195-perRow*(side+4)/2+(j%perRow)*(side+4),109+(j/perRow)*(side+3),side,side);
         }
         char TargetColor(int index){
+            if(L.targets!=null&&index>=0&&index<L.targets.Length)return L.targets[index][0];
             if(L.k<=0)return '0';
             return (char)('0'+(index%L.k));
         }

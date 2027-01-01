@@ -7,7 +7,7 @@ namespace Garden {
 [Serializable] public class Props { public Prop undo,hint,extra,reveal; }
 [Serializable] public class Prop { public int unlock,stock,price,limit; }
 [Serializable] public class Stage { public int n,aim; public Level[] variants; }
-[Serializable] public class Level { public string id; public int k,h; public string[] b,q,t; public float score; }
+[Serializable] public class Level { public string id; public int k,h; public string[] b,q,t,targets; public float score; }
 [Serializable] public class Board {
  public string[] b,t;
  public int moves,done,i;
@@ -53,7 +53,7 @@ namespace Garden {
   if(s.Length>0&&s[s.Length-1]>='a')s=s.Substring(0,s.Length-1)+(char)('0'+s[s.Length-1]-'a');
   b[from]=s;
   if(s.Length==0&&t[from]=="O")t[from]="";
-  if(d==new string(c,l.h)){
+  if(d==new string(c,l.h) && (l.targets==null || i>=l.targets.Length || l.targets[i]==c.ToString())){
    // The pre-move board includes the completed target; calculate from its final state.
    string prior=collected;
    done++;d=i<l.q.Length?l.q[i++]:"";

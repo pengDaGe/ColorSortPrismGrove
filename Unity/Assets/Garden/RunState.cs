@@ -103,7 +103,7 @@ namespace Garden
                 var stage = pack.stages[n];
                 if(stage.n!=n+1 || stage.variants.Length!=3) throw new InvalidDataException("Invalid stage");
                 foreach(var l in stage.variants)
-                    if(l.b.Length!=l.t.Length || l.h<3 || l.h>6 || l.k<3 || l.k>8 || l.q==null ||
+                    if(l.b.Length!=l.t.Length || l.q==null || l.targets==null || l.targets.Length!=l.k+l.q.Length || l.h<3 || l.h>6 || l.k<3 || l.k>8 ||
                         string.IsNullOrEmpty(l.id)) throw new InvalidDataException("Invalid board");
             }
             return pack;
