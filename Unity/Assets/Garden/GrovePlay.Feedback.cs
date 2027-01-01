@@ -79,20 +79,22 @@ namespace Garden
             Sound(Cue.Miss);
         }
         static Rect Center(Vector2 p,float d)=>R(p.x-d/2,p.y-d/2,d,d);
-        Vector2 Grip(int idx)=>new Vector2(Mathf.Clamp(pointer.x,22,368),Mathf.Max(54,pointer.y-44-idx*23));
+        float dragSide,dragSpacing;
+        Vector2 dragOffset;
+        Vector2 Grip(int idx)=>pointer+dragOffset-Vector2.up*(idx*dragSpacing);
         void DrawHeld(){
             var s=B.b[selected];int n=HeldCount();int dst=Column(pointer);
             int carry=dst<0?0:B.Amount(L,selected,dst);
             if(carry>0)for(int k=0;k<carry;k++)ui.ImageAt(Tile(s[s.Length-1]),Slot(dst,B.b[dst].Length+k),new Color(1,1,1,.42f));
             for(int j=n-1;j>=0;j--){
                 Vector2 p=Grip(j);
-                Box(Center(p+Vector2.up*4,44),new Color(.05f,.14f,.13f,.22f));
-                Art(Tile(s[s.Length-1]),Center(p,44));
+                Box(Center(p+Vector2.up*4,dragSide),new Color(.05f,.14f,.13f,.22f));
+                Art(Tile(s[s.Length-1]),Center(p,dragSide));
             }
         }
         void LaunchEffect(Board before,int a,int b,int n,bool drag){
             flyFrom=a;flyTo=b;flyCount=n;targetHeight=before.b[b].Length;hand=drag;
-            origin=drag?Grip(0):Slot(a,before.b[a].Length-n).center;
+            origin=drag?Grip(n-1):Slot(a,before.b[a].Length-n).center;
             collecting=B.done>before.done;refilling=B.i>before.i;
             landed=arrived=false;flightStart=Time.unscaledTime;
             travel=S.reducedMotion?.08f:collecting?.66f:.16f;
@@ -107,7 +109,7 @@ namespace Garden
         void DrawFlight(){
             if(S.reducedMotion)return;
             float t=Age;
-            Vector2 goal=new Vector2(74+(B.done-.5f)*242/(L.k+L.q.Length),109);
+            Vector2 goal=CollectionSlot(B.done-1).center;
             string tile=Tiles[flyingColor];
             for(int i=0;i<(collecting?L.h:flyCount);i++){
                 int row=collecting?i:targetHeight+i;
@@ -118,9 +120,9 @@ namespace Garden
                 if(j>=0 && t<.16f){
                     float a=Mathf.Clamp01((t-j*.006f)/.13f);
                     a=1-(1-a)*(1-a);
-                    pos=Vector2.Lerp(origin-Vector2.up*j*(hand?23:tileHeight),pos,a);
+                    pos=Vector2.Lerp(origin+Vector2.up*j*(hand?dragSpacing:tileHeight),pos,a);
                     pos.y-=Mathf.Sin(a*Mathf.PI)*18;
-                    side=Mathf.Lerp(hand?44:side,side,a);
+                    if(hand)side=dragSide;
                 }
                 if(collecting){
                     float u=Mathf.Clamp01((t-.16f-.016f*(L.h-1-row))/.27f);
@@ -137,7 +139,7 @@ namespace Garden
                 for(int j=0;j<B.b[flyTo].Length;j++){
                     Rect r=Slot(flyTo,j);
                     float a=Mathf.Clamp01((t-.46f-j*.009f)/.15f);
-                    r.y-=35*(1-a)*(1-a);
+                    r.x=Mathf.Lerp(ui.Full.xMax+r.width+10,r.x,1-(1-a)*(1-a));
                     ui.ImageAt(Tile(B.b[flyTo][j]),r,new Color(1,1,1,a));
                 }
             }

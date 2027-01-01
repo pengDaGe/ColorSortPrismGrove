@@ -11,6 +11,7 @@
 - [x] 集成 Google Mobile Ads 与 UMP，官方测试位、配置解析、版本与缓存、关卡冷却和奖励去重。默认未部署服务器或商业广告。记录见 Docs/08。
 
 ## 验证入口
+- [x] 对局布局迭代：顶部空白收集格依次显示收集真色，棋盘上端显示当前列顶色，采用悬挂式玻璃排列。补给队列隐藏，收集后从右侧滑入原位。拖动保留原玻璃尺寸，四种道具直接使用并按原规则扣费。3,000 个棋盘及前 12 关输入回归通过。
 - [x] 2027-01-01 首页精简为当前花园位置，移除 Collection 入口及章节翻页，金色 Play / Resume / Results 显示当前关号。完成后展示最终章节与全通状态。全主线回归和首页点击测试通过。
 - [x] 2027-01-01 最新 QA 构建在正常温度 iPhone 15 上完成 720 帧短测，三段平均 60.1 FPS，详见 Docs/08。仍需长局与人工触感验收。
 - 关闭编辑器后在项目根目录运行 unity run Unity -- -nographics -executeMethod Garden.BuildGarden.Full 。预期日志有 GARDEN_OK、SESSION_OK、INPUT_ROUTE_OK、GARDEN_UI_OK、GARDEN_RELEASE_DATA_OK。输入为合成按下、拖动、抬起事件，不代替系统触控测试。Editor 校验从项目外层读取 Tests/paths.tsv，正式游戏只读 Resources/Campaign。

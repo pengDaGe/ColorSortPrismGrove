@@ -22,6 +22,9 @@ namespace Garden
             Require(restored.State.board.b[3]=="00","saved");
             Press(At(1));Drag(At(0));Release(At(0));flying=false;Paint();
             Require(B.moves==2&&B.b[0]=="211","drag");
+            Press(At(0));Drag(At(1));
+            Require(dragging&&Mathf.Approximately(dragSide,Slot(0,0).width),"drag size");
+            CancelInput();selected=-1;Paint();
             Tap(new Vector2(35,32));Require(sheet==Sheet.Pause,"pause");
             Tap(new Vector2(190,H/2-18));Require(sheet==Sheet.Play,"resume");
             var level=session.Current;
@@ -45,6 +48,7 @@ namespace Garden
                     if(total%2==0){Tap(At(action[0]));Tap(At(action[1]));}
                     else {Press(At(action[0]));Drag(At(action[1]));Release(At(action[1]));flying=false;Paint();}
                     Require(B.moves==beforeMoves+1,"UI route "+S.stage+" at "+total);
+                    Require(B.Collection(L).Length==B.done,"collection color count");
                     total++;
                 }
                 Require(sheet==Sheet.Win,"win "+levelNo);

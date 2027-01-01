@@ -48,28 +48,27 @@ namespace Garden
             Text("P R I S M   G R O V E",R(85,6,190,20),12,Pine);
             Text("Level "+S.stage,R(77,21,206,40),31,Pine);
             var peak=S.stage%session.Rules.rhythm.period==0;
-            Face(R(60,65,270,64),Cream);
-            Text(peak?"CHALLENGE":"COLLECT",R(68,71,120,24),13,peak?Wood:Muted);
+            Face(R(13,76,364,108),Cream);
             int shown=DelayedCollection?B.done-1:B.done;
-            Text(shown+" / "+(L.k+L.q.Length)+" sets",R(181,69,140,26),18,Pine);
+            Text(peak?"CHALLENGE":"COLLECT",R(22,82,140,24),13,peak?Wood:Muted);
+            Text(shown+" / "+(L.k+L.q.Length)+" sets",R(210,82,155,24),18,Pine);
             int target=L.k+L.q.Length;
-            float dx=242f/target;
+            string colors=B.Collection(L);
             for(int j=0;j<target;j++){
-                Rect pane=R(74+dx*j,101,dx-3,17);
-                Box(pane,j<shown?Sea:new Color32(211,222,203,255));
-                if(j<shown)Box(R(pane.x+4,104,pane.width-8,4),Gold);
+                var pane=CollectionSlot(j);
+                if(j<shown&&j<colors.Length)Art(Tile(colors[j]),pane);
+                else{
+                    Box(pane,new Color32(165,191,182,255));
+                    Box(R(pane.x+2,pane.y+2,pane.width-4,pane.height-4),new Color32(229,239,230,255));
+                    Box(R(pane.x+3,pane.y+3,pane.width-6,2),Color.white);
+                }
             }
-            if(B.i<L.q.Length){
-                var r=R(65,139,260,42);
-                Face(r,Pine);Text("NEXT",R(72,139,57,42),12,Gold);
-                for(int j=B.i;j<Math.Min(B.i+2,L.q.Length);j++)
-                    Mini(L.q[j],132+78*(j-B.i),154,12);
-                Text("+"+(L.q.Length-B.i),R(287,139,33,42),13,Cream);
-                buttons.Add((r,()=>sheet=Sheet.Supply));
-            }else{
-                Face(R(122,142,146,31),Pine);
-                Text(B.moves+" MOVES",R(122,142,146,31),13,Cream);
-            }
+            Text(B.moves+" MOVES",R(120,156,150,23),12,Muted);
+        }
+        Rect CollectionSlot(int j){
+            int count=L.k+L.q.Length, perRow=Math.Min(9,count);
+            float side=Mathf.Min(count>9?23:34,328f/perRow-3);
+            return R(195-perRow*(side+4)/2+(j%perRow)*(side+4),109+(j/perRow)*(side+3),side,side);
         }
         void Mini(string row,float x,float y,float d){
             for(int k=0;k<row.Length;k++)
@@ -78,23 +77,23 @@ namespace Garden
         float tileHeight,firstRow;
         Rect Slot(int c,int j){
             float side=Mathf.Min(tileHeight-2,columnWidth-10);
-            return R(viewport.x+(c+.5f)*columnWidth-shift-side/2,firstRow-j*tileHeight-side/2,side,side);
+            return R(viewport.x+(c+.5f)*columnWidth-shift-side/2,firstRow+j*tileHeight-side/2,side,side);
         }
         void DrawBoard()
         {
             int count=B.b.Length;
-            float top=186,bottom=H-187,room=bottom-top;
+            float top=199,bottom=H-187,room=bottom-top;
             columnWidth=Mathf.Clamp(360f/count,45,78);
             float width=Mathf.Min(360,count*columnWidth);
             viewport=R(195-width/2,top,width,room);
             maxShift=Mathf.Max(0,count*columnWidth-width);
             shift=Mathf.Clamp(shift,0,maxShift);
-            tileHeight=Mathf.Min(columnWidth-6,(room-68)/L.h);
+            tileHeight=Mathf.Min(columnWidth-6,(room-82)/L.h);
             float height=tileHeight*L.h+11;
-            float y=top+(room-height)/2;
-            firstRow=y+height-6-tileHeight/2;
-            Face(R(7,y-30,376,height+60),new Color32(255,249,227,228));
-            Box(R(12,y+height+3,366,4),new Color32(205,157,91,180));
+            float y=top+44;
+            firstRow=y+tileHeight/2+6;
+            Box(R(7,top+25,376,12),new Color32(81,132,118,255));
+            Box(R(9,top+26,372,3),new Color32(194,227,210,255));
             for(int col=0;col<count;col++){
                 float x=viewport.x+col*columnWidth-shift;
                 if(x<viewport.x-1||x+columnWidth>viewport.xMax+1)continue;
@@ -104,16 +103,21 @@ namespace Garden
                 bool teach=guide==0&&((selected<0&&col==0)||(selected==0&&col==3));
                 bool hover=dragging&&Column(pointer)==col&&drop;
                 var tint=hover?Gold:active?Pine:drop?Sea:teach?Gold:new Color32(121,164,154,225);
-                Box(r,tint);
-                Box(R(r.x+2,r.y+3,r.width-4,r.height-6),B.t[col]=="I"?new Color32(172,213,241,255):
-                    hover?new Color32(255,244,189,255):active?new Color32(171,221,198,255):drop?new Color32(198,236,214,255):new Color32(203,225,214,255));
-                Box(R(r.x+3,r.y+6,3,r.height-12),new Color(1,1,1,.68f));
+                Box(R(x+columnWidth/2-3,top+30,6,height+18),tint);
+                var cap=R(x+5,top-2,columnWidth-10,28);
+                Box(cap,hover?Gold:Cream);
+                if(B.b[col].Length>0 && !(flying&&refilling&&col==flyTo&&!S.reducedMotion)){
+                    Art(Tile(B.b[col][B.b[col].Length-1]),R(cap.center.x-13,cap.y+1,26,26));
+                }else{
+                    Box(R(cap.center.x-13,cap.y+1,26,26),new Color32(181,210,199,255));
+                    Box(R(cap.center.x-10,cap.y+4,20,20),new Color32(232,244,235,255));
+                }
                 int held=active?HeldCount():0;
                 for(int row=0;row<L.h;row++){
                     Rect slot=Slot(col,row);
                     if(flying && col==flyTo && !S.reducedMotion && (collecting || row>=targetHeight))continue;
                     if(row>=B.b[col].Length || (dragging&&active&&row>=B.b[col].Length-held)){
-                        Box(R(slot.center.x-2,slot.center.y-2,4,4),new Color32(158,183,167,255));continue;
+                        continue;
                     }
                     var c=B.b[col][row];
                     if(active && row>=B.b[col].Length-held&&!S.reducedMotion)slot.y-=6;
@@ -125,7 +129,7 @@ namespace Garden
                     string label=tag=="I"?"ICE "+(2-B.moves):tag=="L"?"LOCK":"OUT";
                     Box(R(x+2,y-25,columnWidth-4,21),tag=="I"?new Color32(45,104,164,255):Pine);
                     Text(label,R(x,y-25,columnWidth,21),11,Cream);
-                }else if(drop||teach)ui.ImageAt("down",R(x+columnWidth/2-11,y-26,22,22),hintTarget==col||teach?Wood:Sea);
+                }else if(drop||teach)ui.ImageAt("down",R(x+columnWidth/2-10,y+height-4,20,20),hintTarget==col||teach?Wood:Sea);
                 Text((col+1).ToString(),R(x,y+height+6,columnWidth,21),13,Pine);
             }
             if(maxShift>0){

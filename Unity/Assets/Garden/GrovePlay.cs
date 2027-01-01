@@ -171,7 +171,7 @@ namespace Garden
             pointer=pos;
             if(Vector2.Distance(press,pos)<8&&!dragging&&!scrolling)return;
             if(!dragging&&!scrolling){
-                if(Source(down)){dragging=true;selected=down;hintTarget=-1;Sound(Cue.Pick);}
+                if(Source(down)){dragging=true;selected=down;hintTarget=-1;dragSide=Slot(down,B.b[down].Length-1).width;dragSpacing=tileHeight;dragOffset=Slot(down,B.b[down].Length-1).center-press;Sound(Cue.Pick);}
                 else scrolling=true;
             }
             if(scrolling)shift=Mathf.Clamp(initialShift+press.x-pos.x,0,maxShift);
@@ -230,7 +230,6 @@ namespace Garden
         {
             string reason=session.Restriction(tool);
             if(reason!=null){message=reason;return;}
-            if(S.inventory[(int)tool]==0){previous=sheet;purchase=tool;sheet=Sheet.Purchase;return;}
             ApplyTool(tool);
         }
         void ApplyTool(Tool tool)

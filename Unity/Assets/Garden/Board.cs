@@ -11,6 +11,19 @@ namespace Garden {
 [Serializable] public class Board {
  public string[] b,t;
  public int moves,done,i;
+ public string collected="";
+ // Reconstruct the collected colors for saves written before collection visuals.
+ public string Collection(Level l){
+  if(collected!=null&&collected.Length==done)return collected;
+  int[] counts=new int[l.k];
+  void Add(string s,int direction){foreach(char c in s)counts[c>='a'?c-'a':c-'0']+=direction;}
+  foreach(string s in l.b)Add(s,1);
+  for(int j=0;j<i;j++)Add(l.q[j],1);
+  foreach(string s in b)Add(s,-1);
+  string value="";
+  for(int j=0;j<counts.Length;j++)value+=new string((char)('0'+j),Math.Max(0,counts[j]/l.h));
+  return value;
+ }
  public Board(Level l){ b=(string[])l.b.Clone(); t=(string[])l.t.Clone(); }
  public bool Won(Level l)=>done==l.k+l.q.Length && i==l.q.Length && Array.TrueForAll(b,string.IsNullOrEmpty);
  public Board Copy(){
@@ -40,7 +53,13 @@ namespace Garden {
   if(s.Length>0&&s[s.Length-1]>='a')s=s.Substring(0,s.Length-1)+(char)('0'+s[s.Length-1]-'a');
   b[from]=s;
   if(s.Length==0&&t[from]=="O")t[from]="";
-  if(d==new string(c,l.h)){done++;d=i<l.q.Length?l.q[i++]:"";}
+  if(d==new string(c,l.h)){
+   // The pre-move board includes the completed target; calculate from its final state.
+   string prior=collected;
+   done++;d=i<l.q.Length?l.q[i++]:"";
+   b[to]=d;
+   collected=prior!=null&&prior.Length==done-1?prior+c:Collection(l);
+  }
   b[to]=d;
   for(int j=0;j<t.Length;j++)if((t[j]=="I"&&moves>=2)||(t[j]=="L"&&done>0))t[j]="";
   return n;
