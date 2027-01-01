@@ -49,17 +49,16 @@ namespace Garden
             Text("Level "+S.stage,R(77,21,206,40),31,Pine);
             var peak=S.stage%session.Rules.rhythm.period==0;
             Face(R(13,76,364,108),Cream);
-            // Target swatches are a fixed recipe. They never shift or disappear;
-            // only the counter changes as matching stacks are collected.
             int shown=B.done;
             Text(peak?"CHALLENGE":"COLLECT",R(22,82,140,24),13,peak?Wood:Muted);
             Text(shown+" / "+(L.k+L.q.Length)+" sets",R(210,82,155,24),18,Pine);
             int target=L.k+L.q.Length;
+            string colors=B.Collection(L);
             for(int j=0;j<target;j++){
                 var pane=CollectionSlot(j);
                 Box(pane,new Color32(165,191,182,255));
                 Box(R(pane.x+2,pane.y+2,pane.width-4,pane.height-4),new Color32(229,239,230,255));
-                ui.ImageAt(Tile(TargetColor(j)),R(pane.x+2,pane.y+2,pane.width-4,pane.height-4),Color.white);
+                if(j<shown && j<colors.Length) ui.ImageAt(Tile(colors[j]),R(pane.x+2,pane.y+2,pane.width-4,pane.height-4),Color.white);
             }
             Text(B.moves+" MOVES",R(120,156,150,23),12,Muted);
         }
@@ -112,8 +111,9 @@ namespace Garden
                 int held=active?HeldCount():0;
                 if(!brokenColumn) {
                     Box(cap,hover?Gold:Cream);
-                    if(B.b[col].Length>0 && !(flying&&refilling&&col==flyTo&&!S.reducedMotion)){
-                        Art(Tile(B.b[col][B.b[col].Length-1]),R(cap.center.x-13,cap.y+1,26,26));
+                    string fixedCap=(L.b!=null&&col<L.b.Length&&L.b[col].Length>0)?L.b[col].Substring(L.b[col].Length-1):"";
+                    if(fixedCap!=""){
+                        Art(Tile(fixedCap[0]),R(cap.center.x-13,cap.y+1,26,26));
                     }else{
                         Box(R(cap.center.x-13,cap.y+1,26,26),new Color32(181,210,199,255));
                         Box(R(cap.center.x-10,cap.y+4,20,20),new Color32(232,244,235,255));
