@@ -49,23 +49,17 @@ namespace Garden
             Text("Level "+S.stage,R(77,21,206,40),31,Pine);
             var peak=S.stage%session.Rules.rhythm.period==0;
             Face(R(13,76,364,108),Cream);
-            int shown=DelayedCollection?B.done-1:B.done;
+            // Target swatches are a fixed recipe. They never shift or disappear;
+            // only the counter changes as matching stacks are collected.
+            int shown=B.done;
             Text(peak?"CHALLENGE":"COLLECT",R(22,82,140,24),13,peak?Wood:Muted);
             Text(shown+" / "+(L.k+L.q.Length)+" sets",R(210,82,155,24),18,Pine);
             int target=L.k+L.q.Length;
-            string colors=B.Collection(L);
             for(int j=0;j<target;j++){
                 var pane=CollectionSlot(j);
-                if(j<shown && j==flyTargetIndex && DelayedCollection && j<colors.Length) {
-                    var c = new Color(1,1,1,Mathf.Clamp01(Age/.35f));
-                    ui.ImageAt(Tile(colors[j]),pane,c);
-                } else if(j<shown) {
-                    Box(pane,new Color(1,1,1,0));
-                } else {
-                    Box(pane,new Color32(165,191,182,255));
-                    Box(R(pane.x+2,pane.y+2,pane.width-4,pane.height-4),new Color32(229,239,230,255));
-                    ui.ImageAt(Tile(TargetColor(j)),R(pane.x+2,pane.y+2,pane.width-4,pane.height-4),Color.white);
-                }
+                Box(pane,new Color32(165,191,182,255));
+                Box(R(pane.x+2,pane.y+2,pane.width-4,pane.height-4),new Color32(229,239,230,255));
+                ui.ImageAt(Tile(TargetColor(j)),R(pane.x+2,pane.y+2,pane.width-4,pane.height-4),Color.white);
             }
             Text(B.moves+" MOVES",R(120,156,150,23),12,Muted);
         }
