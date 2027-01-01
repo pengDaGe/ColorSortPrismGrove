@@ -51,7 +51,9 @@ namespace Garden {
   int n=Amount(l,from,to);
   if(n==0)return 0;
   var s=b[from];var d=b[to];char c=s[s.Length-1];
-  s=s.Substring(0,s.Length-n);d+=new string(c,n);moves++;
+  // Preserve the original mixed-color stack. Never repaint moved glasses.
+  string moved=s.Substring(s.Length-n);
+  s=s.Substring(0,s.Length-n);d+=moved;moves++;
   if(s.Length>0&&s[s.Length-1]>='a')s=s.Substring(0,s.Length-1)+(char)('0'+s[s.Length-1]-'a');
   b[from]=s;
   if(s.Length==0&&t[from]=="O")t[from]="";

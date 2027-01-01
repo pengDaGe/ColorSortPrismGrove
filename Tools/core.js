@@ -61,7 +61,7 @@ function legal(x,s,a,j){
 function step(x,s,a,j){
  let n=legal(x,s,a,j);if(!n)return null
  let b=s.b.slice(),t=s.t.slice(),{i,done}=s,moves=s.moves+1
- b[j]+=b[a].slice(-n);b[a]=b[a].slice(0,-n)
+ const moved=b[a].slice(-n);b[j]+=moved;b[a]=b[a].slice(0,-n)
  if(b[a]&&top(b[a])>='a')b[a]=b[a].slice(0,-1)+color(top(b[a]))
  if(!b[a]&&t[a]==='O')t[a]=''
  if(b[j].length===x.h&&full(b[j])&&x.targets&&i<x.targets.length&&x.targets[i]===top(b[j])){
