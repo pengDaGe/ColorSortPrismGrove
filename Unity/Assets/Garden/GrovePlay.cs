@@ -27,6 +27,7 @@ namespace Garden
         Rect pressedRect;
         float releaseTime;
         int flyingColor;
+        int flyTargetIndex=-1;
         float flightStart;
         bool flying;
         RunState S=>session.State;
@@ -217,7 +218,7 @@ namespace Garden
             if(count==0){message="Choose an empty stack or a matching top.";Reject(a);return;}
             int old=B.done,queue=B.i;
             flyingColor=B.b[a][B.b[a].Length-1]-'0';
-            var before=B;
+            var before=B.Copy();
             DismissGuide();
             if(!session.Move(a,b))return;
             selected=hintTarget=-1;message=B.i>queue?"Fresh tiles have arrived.":B.done>old?"Set collected!":null;

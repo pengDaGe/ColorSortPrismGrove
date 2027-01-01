@@ -56,11 +56,15 @@ namespace Garden
             string colors=B.Collection(L);
             for(int j=0;j<target;j++){
                 var pane=CollectionSlot(j);
-                if(j<shown&&j<colors.Length)Art(Tile(colors[j]),pane);
-                else{
+                if(j<shown && j==flyTargetIndex && DelayedCollection && j<colors.Length) {
+                    var c = new Color(1,1,1,Mathf.Clamp01(Age/.35f));
+                    ui.ImageAt(Tile(colors[j]),pane,c);
+                } else if(j<shown) {
+                    Box(pane,new Color(1,1,1,0));
+                } else {
                     Box(pane,new Color32(165,191,182,255));
                     Box(R(pane.x+2,pane.y+2,pane.width-4,pane.height-4),new Color32(229,239,230,255));
-                    Box(R(pane.x+3,pane.y+3,pane.width-6,2),Color.white);
+                    ui.ImageAt(Tile(TargetColor(j)),R(pane.x+2,pane.y+2,pane.width-4,pane.height-4),Color.white);
                 }
             }
             Text(B.moves+" MOVES",R(120,156,150,23),12,Muted);
@@ -69,6 +73,10 @@ namespace Garden
             int count=L.k+L.q.Length, perRow=Math.Min(9,count);
             float side=Mathf.Min(count>9?23:34,328f/perRow-3);
             return R(195-perRow*(side+4)/2+(j%perRow)*(side+4),109+(j/perRow)*(side+3),side,side);
+        }
+        char TargetColor(int index){
+            if(L.k<=0)return '0';
+            return (char)('0'+(index%L.k));
         }
         void Mini(string row,float x,float y,float d){
             for(int k=0;k<row.Length;k++)
@@ -98,6 +106,7 @@ namespace Garden
                 float x=viewport.x+col*columnWidth-shift;
                 if(x<viewport.x-1||x+columnWidth>viewport.xMax+1)continue;
                 var r=R(x+2,y,columnWidth-4,height);
+                bool brokenColumn=flying&&collecting&&col==flyTo&&!S.reducedMotion;
                 bool active=selected==col;
                 bool drop=selected>=0&&B.Amount(L,selected,col)>0;
                 bool teach=guide==0&&((selected<0&&col==0)||(selected==0&&col==3));
@@ -105,15 +114,20 @@ namespace Garden
                 var tint=hover?Gold:active?Pine:drop?Sea:teach?Gold:new Color32(121,164,154,225);
                 Box(R(x+columnWidth/2-3,top+30,6,height+18),tint);
                 var cap=R(x+5,top-2,columnWidth-10,28);
-                Box(cap,hover?Gold:Cream);
-                if(B.b[col].Length>0 && !(flying&&refilling&&col==flyTo&&!S.reducedMotion)){
-                    Art(Tile(B.b[col][B.b[col].Length-1]),R(cap.center.x-13,cap.y+1,26,26));
-                }else{
-                    Box(R(cap.center.x-13,cap.y+1,26,26),new Color32(181,210,199,255));
-                    Box(R(cap.center.x-10,cap.y+4,20,20),new Color32(232,244,235,255));
-                }
                 int held=active?HeldCount():0;
-                for(int row=0;row<L.h;row++){
+                if(!brokenColumn) {
+                    Box(cap,hover?Gold:Cream);
+                    if(B.b[col].Length>0 && !(flying&&refilling&&col==flyTo&&!S.reducedMotion)){
+                        Art(Tile(B.b[col][B.b[col].Length-1]),R(cap.center.x-13,cap.y+1,26,26));
+                    }else{
+                        Box(R(cap.center.x-13,cap.y+1,26,26),new Color32(181,210,199,255));
+                        Box(R(cap.center.x-10,cap.y+4,20,20),new Color32(232,244,235,255));
+                    }
+                } else {
+                    float fade=1-Mathf.Clamp01(Age/.5f);
+                    Box(R(x+columnWidth/2-2,top+30,4,height+18),new Color(1,1,1,fade));
+                }
+                for(int row=0;row<L.h&&!brokenColumn;row++){
                     Rect slot=Slot(col,row);
                     if(flying && col==flyTo && !S.reducedMotion && (collecting || row>=targetHeight))continue;
                     if(row>=B.b[col].Length || (dragging&&active&&row>=B.b[col].Length-held)){

@@ -96,6 +96,13 @@ namespace Garden
             flyFrom=a;flyTo=b;flyCount=n;targetHeight=before.b[b].Length;hand=drag;
             origin=drag?Grip(n-1):Slot(a,before.b[a].Length-n).center;
             collecting=B.done>before.done;refilling=B.i>before.i;
+            flyTargetIndex=-1;
+            if(collecting){
+                string oldColors=before.Collection(L);
+                char wanted=before.b[b].Length>0?before.b[b][before.b[b].Length-1]:'0';
+                for(int j=before.done;j<L.k+L.q.Length;j++)if(TargetColor(j)==wanted){flyTargetIndex=j;break;}
+                if(flyTargetIndex<0)flyTargetIndex=before.done;
+            }
             landed=arrived=false;flightStart=Time.unscaledTime;
             travel=S.reducedMotion?.08f:collecting?.66f:.16f;
             releaseTime=flightStart+travel;flying=true;
@@ -109,7 +116,7 @@ namespace Garden
         void DrawFlight(){
             if(S.reducedMotion)return;
             float t=Age;
-            Vector2 goal=CollectionSlot(B.done-1).center;
+            Vector2 goal=CollectionSlot(Mathf.Max(0,flyTargetIndex)).center;
             string tile=Tiles[flyingColor];
             for(int i=0;i<(collecting?L.h:flyCount);i++){
                 int row=collecting?i:targetHeight+i;
@@ -135,6 +142,13 @@ namespace Garden
                 Art(tile,Center(pos,side));
             }
             if(!collecting)return;
+            if(Age>.10f&&Age<.52f){
+                for(int j=0;j<8;j++){
+                    float a=(j/8f)*Mathf.PI*2;
+                    var p=Slot(flyTo,Mathf.Min(L.h-1,j%L.h)).center+new Vector2(Mathf.Cos(a),Mathf.Sin(a))*Mathf.Lerp(4,28,Mathf.Clamp01(Age/.52f));
+                    var c=new Color(1,.9f,.65f,1-Mathf.Clamp01(Age/.52f));ui.ImageAt("Spark",Center(p,9),c);
+                }
+            }
             if(refilling&&t>.46f){
                 for(int j=0;j<B.b[flyTo].Length;j++){
                     Rect r=Slot(flyTo,j);
