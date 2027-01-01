@@ -36,12 +36,14 @@ namespace Garden {
   var s=b[from];var d=b[to];
   if(s.Length==0||d.Length>=l.h)return 0;
   char c=s[s.Length-1];
+  string cap=(l.b!=null&&to<l.b.Length&&l.b[to].Length>0)?l.b[to].Substring(l.b[to].Length-1):"";
+  if(cap!="" && cap[0]!=c)return 0;
   if(d.Length>0&&d[d.Length-1]!=c)return 0;
-  // Drag the complete glass column, including mixed-color contents.
-  // An empty destination accepts the whole stack; a filled destination must
-  // match the dragged column's top color and have enough free capacity.
-  if (d.Length==0) return s.Length<=l.h ? s.Length : 0;
-  return s.Length+d.Length<=l.h ? s.Length : 0;
+  // Empty, uncolored columns accept the whole stack. Colored or occupied
+  // columns accept the contiguous top group, preserving single/group drag.
+  if(d.Length==0&&cap=="")return s.Length<=l.h?s.Length:0;
+  int n=1;while(n<s.Length&&s[s.Length-n-1]==c)n++;
+  return n+d.Length<=l.h?n:0;
  }
  public bool HasMove(Level l){
   for(int a=0;a<b.Length;a++)for(int j=0;j<b.Length;j++)if(Amount(l,a,j)>0)return true;
