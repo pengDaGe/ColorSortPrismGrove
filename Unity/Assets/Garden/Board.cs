@@ -36,7 +36,7 @@ namespace Garden {
   var s=b[from];var d=b[to];
   if(s.Length==0||d.Length>=l.h)return 0;
   char c=s[s.Length-1];
-  string cap=(l.b!=null&&to<l.b.Length&&l.b[to].Length>0)?l.b[to].Substring(l.b[to].Length-1):"";
+  string cap=(l.targets!=null&&to<l.targets.Length)?l.targets[to]:"";
   if(cap!="" && cap[0]!=c)return 0;
   if(d.Length>0&&d[d.Length-1]!=c)return 0;
   // Empty, uncolored columns accept the whole stack. Colored or occupied

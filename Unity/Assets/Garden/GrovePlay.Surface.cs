@@ -111,7 +111,9 @@ namespace Garden
                 int held=active?HeldCount():0;
                 if(!brokenColumn) {
                     Box(cap,hover?Gold:Cream);
-                    string fixedCap=(L.b!=null&&col<L.b.Length&&L.b[col].Length>0)?L.b[col].Substring(L.b[col].Length-1):"";
+                    // The cap is the collection requirement for this column,
+                    // not the current bottom glass or the initial board color.
+                    string fixedCap=(L.targets!=null&&col<L.targets.Length)?L.targets[col]:"";
                     if(fixedCap!=""){
                         Art(Tile(fixedCap[0]),R(cap.center.x-13,cap.y+1,26,26));
                     }else{
