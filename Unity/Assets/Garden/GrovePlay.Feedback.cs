@@ -24,7 +24,7 @@ namespace Garden
         float EntryStart=>extraFlight?0:RefillStart;
         float EntryProgress=>S.reducedMotion?1:Mathf.SmoothStep(0,1,(Age-EntryStart)/EntryDuration);
         void StartExtra(float scroll){
-            previousShift=scroll;oldWidth=columnWidth;oldLeft=viewport.x;
+            releasingOut=false;previousShift=scroll;oldWidth=columnWidth;oldLeft=viewport.x;
             collecting=refilling=entryPlayed=false;thawing=null;
             extraFlight=flying=landed=arrived=true;flyTo=B.b.Length-1;
             flightStart=Time.unscaledTime;travel=S.reducedMotion?.08f:EntryDuration;
@@ -35,7 +35,7 @@ namespace Garden
         bool soundOn,hapticOn;
         bool collecting,refilling,landed,arrived;
         int flyFrom,flyTo,flyCount,targetHeight;
-        float Age=>Time.unscaledTime-flightStart;
+        float Age=>undoView!=null&&flying?ReverseAge:Time.unscaledTime-flightStart;
         bool DelayedCollection=>flying&&collecting&&!S.reducedMotion&&Age<.84f;
         static string Tile(char c)=>Tiles[c>='a'?8:c-'0'];
 
@@ -58,7 +58,10 @@ namespace Garden
         }
         void InitFeedback()
         {
+            mistClip=Resources.Load<AudioClip>("MistReveal");
             unlockClip=Resources.Load<AudioClip>("Unlock");
+            outClip=Resources.Load<AudioClip>("OutRelease");
+            for(int j=0;j<chimes.Length;j++)chimes[j]=Resources.Load<AudioClip>("Combo"+(j+1));
             entryClip=Resources.Load<AudioClip>("ColumnEntry");
             iceCrack=Resources.Load<AudioClip>("IceCrack");
             soundOn=PlayerPrefs.GetInt("sound",1)!=0;
@@ -66,9 +69,11 @@ namespace Garden
             if(!GetComponent<AudioListener>())gameObject.AddComponent<AudioListener>();
             source=gameObject.AddComponent<AudioSource>();
             source.playOnAwake=false;source.spatialBlend=0;
+            clips[(int)Cue.Pick]=Resources.Load<AudioClip>("GlassPick");
+            clips[(int)Cue.Place]=Resources.Load<AudioClip>("GlassPlace");
             float[] frequency={735,495,155,1015,1340,535};
             float[] duration={.08f,.11f,.12f,.32f,.53f,.14f};
-            for(int k=0;k<clips.Length;k++){
+            for(int k=(int)Cue.Miss;k<clips.Length;k++){
                 const int hz=44100;
                 var samples=new float[(int)(duration[k]*hz)];
                 for(int i=0;i<samples.Length;i++){
@@ -82,10 +87,13 @@ namespace Garden
                 clips[k].SetData(samples,0);
             }
         }
-        void DisposeFeedback(){foreach(var clip in clips)if(clip)Destroy(clip);}
+        void DisposeFeedback(){
+            // Resource assets are shared. Only release runtime-generated clips.
+            for(int k=(int)Cue.Miss;k<clips.Length;k++)if(clips[k])Destroy(clips[k]);
+        }
         void Sound(Cue cue){
             if(!source)return;
-            if(soundOn)source.PlayOneShot(clips[(int)cue]);
+            if(soundOn)source.PlayOneShot(clips[(int)cue],cue==Cue.Pick?.78f:cue==Cue.Place?.84f:1f);
 #if UNITY_IOS && !UNITY_EDITOR
             if(hapticOn)PGImpact((int)cue);
 #endif
@@ -93,7 +101,7 @@ namespace Garden
         void SnapScroll(){shift=Mathf.Clamp(Mathf.Round(shift/columnWidth)*columnWidth,0,maxShift);}
         int HeldCount(){
             if(dragging)return dragCount;
-            return hintTarget>=0?B.Amount(L,selected,hintTarget):0;
+            return hintTarget>=0?hintTake:0;
         }
         static Rect Center(Vector2 p,float d)=>R(p.x-d/2,p.y-d/2,d,d);
         float dragSide,dragSpacing;
@@ -109,6 +117,7 @@ namespace Garden
             dragSide=slot.width;dragSpacing=tileHeight;dragOffset=slot.center-press;
             if(chain.Length<L.h){chain=new Vector2[L.h];speed=new float[L.h];}
             for(int j=0;j<dragCount;j++){chain[j]=Slot(down,row+j).center;speed[j]=0;}
+            traceFrames=0;RecordDrag();
             Sound(Cue.Pick);
         }
         void Swing(){
@@ -134,7 +143,7 @@ namespace Garden
             selected=hintTarget=-1;message=null;
             if(miss)Sound(Cue.Miss);
             if(S.reducedMotion)return;
-            extraFlight=false;thawing=null;
+            releasingOut=false;extraFlight=false;thawing=null;
             landed=arrived=flying=true;collecting=refilling=false;
             flyFrom=flyTo=src;flyCount=dragCount;targetHeight=B.b[src].Length-dragCount;
             flightTiles=B.b[src].Substring(targetHeight);
@@ -152,6 +161,8 @@ namespace Garden
         void LaunchEffect(Board before,int a,int b,int n){
             flyFrom=a;flyTo=b;flyCount=n;targetHeight=before.b[b].Length;
             flightTiles=before.b[a].Substring(before.b[a].Length-n);
+            releasingOut=before.t[a]=="O"&&B.t[a]==""&&!S.reducedMotion;
+            outPlayed=false;
             collecting=B.done>before.done;refilling=B.i>before.i;
             extraFlight=entryPlayed=false;
             oldRank=Rank(before,b);
@@ -159,13 +170,25 @@ namespace Garden
             thawing=before.moves==1&&Array.IndexOf(before.t,"I")>=0?before.t:null;
             unlocking=collecting&&Array.IndexOf(before.t,"L")>=0?before.t:null;
             unlockPlayed=false;
+            chimePlayed=false;
             landed=arrived=false;flightStart=Time.unscaledTime;
             travel=S.reducedMotion?.08f:refilling?RefillStart+EntryDuration:collecting?1.09f:thawing!=null?CrackEnd:.18f;
             if(unlocking!=null&&!S.reducedMotion)travel=Mathf.Max(travel,UnlockStart+GardenGate.Duration);
+            if(releasingOut)travel=Mathf.Max(travel,OutDuration);
             if(S.settled&&!S.reducedMotion)travel=CoinEnd;
             releaseTime=flightStart+travel;flying=true;
         }
         void AdvanceEffects(){
+            if(revealing)return;
+            if(undoView!=null){
+                if(!landed&&Time.unscaledTime>=releaseTime-.04f){Sound(Cue.Place);landed=true;}
+                return;
+            }
+            PlayChime();
+            if(releasingOut&&!outPlayed&&Age>=OutStart){
+                if(soundOn&&source&&outClip)source.PlayOneShot(outClip,.84f);
+                outPlayed=true;
+            }
             if(collecting&&unlocking!=null&&!unlockPlayed&&Age>=(S.reducedMotion?.04f:UnlockStart)){
                 if(soundOn&&source&&unlockClip)source.PlayOneShot(unlockClip,.86f);
                 unlockPlayed=true;
@@ -186,11 +209,12 @@ namespace Garden
             }
         }
         void DrawFlight(){
+            if(revealing){DrawReveal();return;}
             if(S.reducedMotion||extraFlight)return;
             float t=Age;
             var pane=CollectionSlot(Mathf.Max(0,flyTargetIndex));
             Vector2 goal=pane.center;
-            Vector2 cap=new Vector2(refilling?viewport.x+(oldRank+.5f)*columnWidth-shift:Slot(flyTo,0).center.x,211);
+            Vector2 cap=new Vector2(refilling?viewport.x+(oldRank+.5f)*columnWidth-shift:Slot(flyTo,0).center.x,viewport.y+12);
             float gather=Mathf.SmoothStep(0,1,(t-.29f)/.26f);
 
             for(int i=0;i<(collecting?L.h:flyCount);i++){
@@ -203,7 +227,7 @@ namespace Garden
                 if(j>=0){
                     float delay=.028f*j/Mathf.Max(1,flyCount-1);
                     float a=Mathf.Clamp01((t-delay)/.124f);
-                    Vector2 start=chain[j];
+                    Vector2 start=undoView==null?chain[j]:ReturnPoint(j);
                     pos=Vector2.Lerp(start,pos,1-(1-a)*(1-a)*(1-a));
                     float bounce=Mathf.Clamp01((t-delay-.082f)/.068f);
                     float pulse=Mathf.Sin(Mathf.PI*bounce);
@@ -220,13 +244,14 @@ namespace Garden
                 Art(tile,Center(pos,side));
             }
             if(!collecting)return;
+            ComboBurst(cap,goal);
             if(DelayedCollection){
                 float u=Mathf.SmoothStep(0,1,(t-.54f)/.30f);
                 Vector2 p=Vector2.Lerp(cap,goal,u);
                 p.y-=Mathf.Sin(Mathf.PI*u)*30;
                 float size=Mathf.Lerp(26,Mathf.Min(76,Slot(flyTo,0).width*1.45f),gather);
                 size=Mathf.Lerp(size,pane.width-4,u);
-                if(t<.27f)Box(R(cap.x-columnWidth/2+5,cap.y-14,columnWidth-10,28),Cream);
+                if(t<.27f)Art("PlayCap",R(cap.x-columnWidth/2+4,cap.y-16,columnWidth-8,34));
                 Art(Tile(flightTiles[0]),Center(p,size));
             }
             if(Age>.10f&&Age<.52f){

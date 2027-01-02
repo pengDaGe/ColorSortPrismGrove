@@ -40,22 +40,24 @@ namespace Garden
 
         public RunState Load(Func<RunState,bool> valid)
         {
+            RestoredBackup=false;
             bool exists = false;
-            foreach (string path in new[]{file, file+".bak"})
+            foreach (string path in new[]{file, file+".bak", file+".tmp"})
             {
                 if (!File.Exists(path)) continue;
-                exists = true;
+                if(path!=file+".tmp")exists = true;
+                RunState state;
                 try
                 {
-                    var state = JsonUtility.FromJson<RunState>(File.ReadAllText(path));
-                    if (state != null && valid(state))
-                    {
-                        RestoredBackup = path != file;
-                        return state;
-                    }
+                    state = JsonUtility.FromJson<RunState>(File.ReadAllText(path));
+                    if(state==null||!valid(state))continue;
                 }
-                catch (ArgumentException) {}
-                catch (IOException) {}
+                catch (ArgumentException) {continue;}
+                catch (IOException) {continue;}
+                // An uncommitted temp is last resort. Keep a good copy before reusing it.
+                if(path==file+".tmp")File.Copy(path,file+".bak",true);
+                RestoredBackup=path!=file;
+                return state;
             }
             if (exists) throw new InvalidDataException("No compatible save. Your files have been kept.");
             return null;
@@ -133,7 +135,10 @@ namespace Garden
         static bool GoodBoard(Level l,Board b)
         {
             if(b?.b==null || b.t==null || b.t.Length!=b.b.Length || b.b.Length<l.b.Length ||
-                b.b.Length>l.b.Length+1 || b.moves<0 || b.done<0 || b.i!=Math.Min(b.done,l.q.Length))return false;
+                b.b.Length>l.b.Length+1 || b.moves<0 || b.done<0 || b.done>l.k+l.q.Length ||
+                b.done>b.moves || b.i!=Math.Min(b.done,l.q.Length))return false;
+            if(!string.IsNullOrEmpty(b.caps)&&b.caps.Length!=l.b.Length)return false;
+            if(!string.IsNullOrEmpty(b.collected)&&b.collected.Length!=b.done)return false;
             if(b.order!=null&&b.order.Length>0){
                 if(b.order.Length<l.b.Length||b.order.Length>b.b.Length)return false;
                 for(int j=0;j<b.order.Length;j++)
@@ -147,7 +152,28 @@ namespace Garden
                 foreach(char c in col)if(!((c>='0'&&c<'0'+l.k)||(c>='a'&&c<'a'+l.k)))return false;
                 blocks+=col.Length;
             }
-            return blocks==(l.k+b.i-b.done)*l.h;
+            if(blocks!=(l.k+b.i-b.done)*l.h)return false;
+            // Old saves omit history and column caps. Derive them in memory only.
+            b.collected=b.Collection(l);
+            if(b.collected.Length!=b.done)return false;
+            int[] balance=new int[l.k];
+            void Count(string tiles,int sign){
+                foreach(char c in tiles)balance[c>='a'?c-'a':c-'0']+=sign;
+            }
+            foreach(string tiles in l.b)Count(tiles,1);
+            for(int j=0;j<b.i;j++)Count(l.q[j],1);
+            foreach(string tiles in b.b)Count(tiles,-1);
+            foreach(char c in b.collected){
+                if(c<'0'||c>='0'+l.k)return false;
+                balance[c-'0']-=l.h;
+            }
+            if(Array.Exists(balance,n=>n!=0))return false;
+            for(int j=0;j<l.b.Length;j++){
+                char cap=b.Cap(l,j);
+                if(cap=='-'&&b.b[j].Length!=0)return false;
+                if(cap!='-'&&cap!='.'&&(cap<'0'||cap>='0'+l.k))return false;
+            }
+            return true;
         }
         void Begin(RunState s)
         {
@@ -161,13 +187,15 @@ namespace Garden
             store?.Write(next);
             State=next;
         }
-        public bool Move(int a,int b,int take=0)
+        public bool Move(int a,int b,int take=0,int[] trace=null)
         {
             if(State.settled || State.board.Amount(Current,a,b,take)==0)return false;
             var next=State.Copy();
-            next.undo.Add(State.board);
+            var prior=State.board.Copy();prior.returnTrace=trace;
+            next.undo.Add(prior);
             if(next.undo.Count>Rules.props.undo.limit)next.undo.RemoveAt(0);
             next.board.Move(Current,a,b,take);
+            if(next.stage==1&&next.board.done>0)next.tutorialFlags|=1;
             if(next.board.Won(Current)){
                 next.settled=true;
                 next.reward=Rules.win+(next.stage%Rules.rhythm.period==0? Rules.peakExtra:0);
@@ -211,14 +239,14 @@ namespace Garden
             return null;
         }
         static readonly char[] Hidden="abcdefgh".ToCharArray();
-        public bool Use(Tool t,RunState expected,int hintFrom=-1,int hintTo=-1)
+        public bool Use(Tool t,RunState expected,int hintFrom=-1,int hintTo=-1,int hintTake=0)
         {
             if(State!=expected || Restriction(t)!=null)return false;
             var next=State.Copy();int k=(int)t;Board b=next.board;
             switch(t)
             {
                 case Tool.Undo:
-                    int i=next.undo.Count-1;next.board=next.undo[i];next.undo.RemoveAt(i);break;
+                    int i=next.undo.Count-1;next.board=next.undo[i].Copy();next.board.returnTrace=null;next.undo.RemoveAt(i);break;
                 case Tool.Extra:
                     Array.Resize(ref b.b,b.b.Length+1);Array.Resize(ref b.t,b.t.Length+1);
                     b.b[b.b.Length-1]="";b.t[b.t.Length-1]="";
@@ -230,7 +258,7 @@ namespace Garden
                     char[] col=b.b[j].ToCharArray();int at=b.b[j].LastIndexOfAny(Hidden);
                     col[at]=(char)('0'+col[at]-'a');b.b[j]=new string(col);next.undo.Clear();break;
                 case Tool.Hint:
-                    if(b.Amount(Current,hintFrom,hintTo)==0)return false;break;
+                    if(hintTake<=0||b.Amount(Current,hintFrom,hintTo,hintTake)!=hintTake)return false;break;
                 default:return false;
             }
             if(next.inventory[k]>0)next.inventory[k]--;else next.coins-=Price(t).price;

@@ -15,67 +15,55 @@ namespace Garden
         int Lit(int c)=>Mathf.Clamp(Completed-c*25,0,25);
         string GardenName(int c)=>Themes[c%5]+" at "+Seasons[(c/5)%8];
         void OpenGarden(){
-            chapter=CurrentGarden;sheet=Sheet.Garden;CancelInput();dirty=true;
+            gardenStart=Time.unscaledTime;chapter=CurrentGarden;sheet=Sheet.Garden;CancelInput();dirty=true;
         }
-        void OpenSettings(){settingsBack=sheet;sheet=Sheet.Settings;}
+        void OpenSettings(){settingsBack=sheet;sheet=Sheet.Settings;settingsStart=Time.unscaledTime;switchIndex=-1;}
+        bool HomeVisible=>session!=null&&(sheet==Sheet.Garden||sheet==Sheet.Album);
+        Rect HomePlay=>R(53,H*.805f,284,86);
+        bool SettingsOverlay=>sheet==Sheet.Settings||sheet==Sheet.Privacy;
+        bool GardenBehindSettings=>SettingsOverlay&&(sheet==Sheet.Settings||privacyBack==Sheet.Settings)&&
+            (settingsBack==Sheet.Garden||settingsBack==Sheet.Album);
+        static readonly Rect HomeSettings=R(324,9,50,50);
         void Gallery(){
-            // Home and the completed-game page always reflect the player's current chapter.
             chapter=CurrentGarden;
             int lit=Lit(chapter);
             bool complete=Completed==session.Total;
-            Box(ui.Full,new Color(.04f,.20f,.18f,.14f));
-            float y=(H-646)/2;
-            Face(R(18,12,99,36),Pine);
-            Art("coin",R(21,15,29,29));
-            Text(S.coins.ToString(),R(48,12,66,36),17,Cream);
-            Button(R(272,9,100,43),"Settings",OpenSettings);
-            Face(R(35,y+64,320,428),Cream);
-            Text("C O L O R   S O R T",R(44,y+80,302,21),12,Sea);
-            Text("Prism Grove",R(38,y+98,314,47),34,Pine);
-            var tint=Color.HSVToRGB((chapter/5)*.124f,.17f,1);
-            var panel=R(66,y+147,258,258);
-            ui.ImageAt("Vista"+chapter%5,panel,tint);
-            for(int j=0;j<25;j++){
-                int col=j%5,row=4-j/5;
-                float px=76+col*48,py=y+155+row*48;
-                if(row==0){px=125+col*28;py=y+179;}
-                if(j>=lit){
-                    Box(R(px,py,row==0?26:46,row==0?22:46),new Color(.14f,.27f,.31f,.22f));
-                }else ui.ImageAt("Spark",R(px+(row==0?4:14),py+(row==0?2:14),18,18),Color.white);
+            float time=S.reducedMotion?0:Time.unscaledTime;
+            var f=ui.Full;
+            float width=Mathf.Max(f.width,f.height*862/1825);
+            float height=width*1825/862;
+            var scene=R(f.center.x-width/2,f.y-(height-f.height)*.24f,width,height);
+            GardenBackground(scene,chapter,true);
+            GrowGarden(scene,chapter,lit,Time.unscaledTime-gardenStart,true);
+            GardenMotes(scene,time);
+            var accent=GardenInk[chapter%5];
+            Art("HomeMoney",R(15,13,112,42));
+            Art("coin",R(19,16,33,33));
+            Text(S.coins.ToString(),R(51,13,71,39),20,Pine);
+            Art("HomeGear",HomeSettings);
+            buttons.Add((HomeSettings,OpenSettings));
+            float logo=Mathf.Min(354,H*.44f);
+            Art("GroveTitle",R(195-logo/2,H*.082f+2*Mathf.Sin(time*1.5f),logo,logo*.30f));
+
+            float card=H*.605f;
+            Art("HomePlaque",R(33,card,324,99));
+            LightWindow(R(45,card+6,80,80),chapter,lit,2,1);
+            Text("CHAPTER "+(chapter+1),R(134,card+7,198,19),12,accent);
+            Text(GardenName(chapter),R(132,card+25,203,32),GardenName(chapter).Length>20?16:18,Pine);
+            if(lit>0)Box(R(139,card+63,190*lit/25f,12),accent);
+            Text(lit+" / 25 panes",R(135,card+76,198,16),12,Pine);
+            var play=HomePlay;
+            Art("HomePlay",play);
+            string action=complete?"Celebrate":S.settled?"Results":B.moves>0?"Resume":"Play";
+            Text(action,R(60,play.y+8,270,40),30,Color.white);
+            Text(complete?"All levels cleared":"Level "+S.stage,R(60,play.y+44,270,25),17,Cream);
+            if(complete)buttons.Add((play,()=>OpenFinale(true)));
+            else{
+                float shine=6*Mathf.Sin(time*2.6f);
+                Art("Spark",Center(new Vector2(play.x+19,play.y+14),19+shine));
+                Art("Spark",Center(new Vector2(play.xMax-17,play.y+61),18-shine));
+                buttons.Add((play,()=>{Sound(Cue.Turn);EnterLevel();}));
             }
-            Text(GardenName(chapter),R(42,y+404,306,32),22,Pine);
-            Text("Chapter "+(chapter+1)+"    •    "+lit+" / 25 panes",R(41,y+437,308,26),15,Muted);
-            Box(R(78,y+469,234,7),new Color32(212,222,206,255));
-            if(lit>0)Box(R(78,y+469,234*lit/25f,7),Sea);
-            var play=R(44,y+526,302,82);
-            Face(R(play.x+1,play.y+7,play.width-2,play.height),Wood);
-            Box(play,new Color32(255,183,61,255));
-            Box(R(play.x+4,play.y+3,play.width-8,play.height-9),new Color32(255,221,124,255));
-            Box(R(play.x+16,play.y+7,play.width-32,4),new Color(1,1,1,.55f));
-            string action=complete?"Complete":S.settled?"Results":B.moves>0?"Resume":"Play";
-            Text(action,R(78,play.y+7,234,40),30,Pine);
-            Text(complete?"All levels cleared":"Level "+S.stage,R(78,play.y+46,234,27),16,Wood);
-            if(!complete){
-                ui.ImageAt("Spark",R(play.x-5,play.y-10,25,25),Color.white);
-                ui.ImageAt("Spark",R(play.xMax-12,play.y+8,19,19),Cream);
-                buttons.Add((play,()=>{Sound(Cue.Turn);ResetView();}));
-            }
-        }
-        void SettingsPanel(float y)
-        {
-            Text("Settings",R(45,y+18,300,45),25,Pine);
-            void Option(int i,string label,Action fn){
-                Button(R(54,y+68+i*61,282,48),label,fn,i<4);
-            }
-            Option(0,"Sounds: "+(soundOn?"On":"Off"),()=>{
-                soundOn=!soundOn;PlayerPrefs.SetInt("sound",soundOn?1:0);PlayerPrefs.Save();Sound(Cue.Pick);
-            });
-            Option(1,"Haptics: "+(hapticOn?"On":"Off"),()=>{
-                hapticOn=!hapticOn;PlayerPrefs.SetInt("touch",hapticOn?1:0);PlayerPrefs.Save();Sound(Cue.Place);
-            });
-            Option(2,S.reducedMotion?"Motion: reduced":"Motion: full",()=>session.Settings(!S.reducedMotion));
-            Option(3,"Privacy",()=>{privacyBack=sheet;sheet=Sheet.Privacy;});
-            Option(4,"Done",()=>sheet=settingsBack);
         }
     }
 }

@@ -10,11 +10,18 @@ namespace Garden
         readonly RectTransform root;
         readonly List<FrostPane> frost=new List<FrostPane>();
         readonly List<GardenGate> gates=new List<GardenGate>();
-        int gateCount,frostCount;
+        readonly List<GardenWindow> windows=new List<GardenWindow>();
+        readonly List<PetalIris> irises=new List<PetalIris>();
+        int irisCount;
+        public void Iris(float opening,float rotation,Color color){
+            Item(irises,irisCount++,Full,color).Show(opening,rotation);
+        }
+        int gateCount,frostCount,windowCount;
         readonly List<Image> images = new List<Image>();
         readonly List<Text> labels = new List<Text>();
         readonly Dictionary<string,Sprite> sprites = new Dictionary<string,Sprite>();
-        readonly Font font;
+        readonly Font font,rounded,heavy;
+        public bool PlayType;
         readonly Canvas canvas;
         int imageCount, textCount, layer;
         Rect safe;
@@ -30,6 +37,7 @@ namespace Garden
             canvas=go.GetComponent<Canvas>();
             canvas.renderMode=RenderMode.ScreenSpaceCamera;
             canvas.worldCamera=camera;canvas.planeDistance=1;
+            rounded=Resources.Load<Font>("Nunito");heavy=Resources.Load<Font>("NunitoBlack");
             font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         }
         public void Layout(Rect safeArea,int width,int height)
@@ -44,8 +52,10 @@ namespace Garden
             canvas.scaleFactor=scale;
         }
         public Vector2 Local(Vector2 p)=>new Vector2((p.x-safe.x)/scale,(safe.yMax-p.y)/scale);
-        public void Begin(){ gateCount=frostCount=0;imageCount=0;textCount=0;layer=0; }
+        public void Begin(){ irisCount=windowCount=gateCount=frostCount=0;imageCount=0;textCount=0;layer=0; }
         public void End(){
+            for(int i=irisCount;i<irises.Count;i++)irises[i].gameObject.SetActive(false);
+            for(int i=windowCount;i<windows.Count;i++)windows[i].gameObject.SetActive(false);
             for(int i=gateCount;i<gates.Count;i++)gates[i].gameObject.SetActive(false);
             for(int i=frostCount;i<frost.Count;i++)frost[i].gameObject.SetActive(false);
             for(int i=imageCount;i<images.Count;i++)images[i].gameObject.SetActive(false);
@@ -67,6 +77,9 @@ namespace Garden
             tr.sizeDelta=rect.size;
             return el;
         }
+        public void Panes(Rect rect,int chapter,int lit,float light,float alpha){
+            Item(windows,windowCount++,rect,Color.white).Show(chapter,lit,light,alpha);
+        }
         public void Gate(Rect rect,float elapsed){
             Item(gates,gateCount++,rect,Color.white).Show(elapsed);
         }
@@ -77,7 +90,7 @@ namespace Garden
         {
             if(!sprites.TryGetValue(name,out var sprite)){
                 var tex=Resources.Load<Texture2D>("Glass/"+name);
-                var border=name=="Panel"?Vector4.one*51:Vector4.zero;
+                var border=name=="PlayTray"?Vector4.one*84:name=="Panel"?Vector4.one*51:Vector4.zero;
                 sprite=Sprite.Create(tex,new Rect(0,0,tex.width,tex.height),new Vector2(.5f,.5f),100,0,SpriteMeshType.FullRect,border);
                 sprites[name]=sprite;
             }
@@ -88,13 +101,13 @@ namespace Garden
                 Vector3 tip=new Vector3(rect.width*.105f,-rect.height*.24f);
                 tr.anchoredPosition+=(Vector2)(tip-tr.localRotation*tip);
             }
-            im.sprite=sprite;im.type=name=="Panel"?Image.Type.Sliced:Image.Type.Simple;
-            im.pixelsPerUnitMultiplier=6;
+            im.sprite=sprite;im.type=name=="Panel"||name=="PlayTray"?Image.Type.Sliced:Image.Type.Simple;
+            im.pixelsPerUnitMultiplier=name=="PlayTray"?4:6;
         }
         public void Label(string text,Rect rect,int size,Color color,bool bold=true,TextAnchor align=TextAnchor.MiddleCenter)
         {
             var l=Item(labels,textCount++,rect,color);
-            l.font=font;l.fontStyle=bold?FontStyle.Bold:FontStyle.Normal;
+            l.font=PlayType?(size>=18?heavy:rounded):font;l.fontStyle=!PlayType&&bold?FontStyle.Bold:FontStyle.Normal;
             l.fontSize=size;l.alignment=align;l.supportRichText=false;
             l.horizontalOverflow=HorizontalWrapMode.Wrap;l.verticalOverflow=VerticalWrapMode.Overflow;
             l.text=text;

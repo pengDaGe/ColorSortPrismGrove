@@ -38,7 +38,7 @@ function validate(x){
  return true
 }
 function layout(x){return {h:x.h,k:x.k,b:x.b.slice(),q:x.q.slice(),t:x.t.slice(),...(x.targets?{targets:x.targets.slice()}:{})}}
-function init(x){return {b:x.b.slice(),t:x.t.slice(),i:0,done:0,moves:0}}
+function init(x){return {b:x.b.slice(),t:x.t.slice(),caps:x.b.map((_,i)=>x.targets?.[i]||'.'),i:0,done:0,moves:0}}
 function identity(x){
  // Canonicalize color names and column order. Refill order is significant.
  function encode(s,map){let z='';for(let ch of s){let c=color(ch);if(!map.includes(c))map+=c;let v=map.indexOf(c);z+=ch===c?String(v):mask(v)}return [z,map]}
@@ -52,51 +52,54 @@ function identity(x){
  let s=[x.h,x.k,q,walk(x.b.map((v,i)=>[v,x.t[i]]),m)].join('/')
  return 'C2-'+[hash(s),hash(s,33554467)].map(x=>x.toString(16).padStart(8,'0')).join('')
 }
-function legal(x,s,a,j){
+function legal(x,s,a,j,take=0){
  if(!int(a,0,s.b.length-1)||!int(j,0,s.b.length-1)||j===a||s.t[j]||['I','L'].includes(s.t[a]))return 0
- const from=s.b[a],to=s.b[j]
- if(!from||to.length>=x.h||to&&top(from)!==top(to))return 0
- return from.length+to.length<=x.h?from.length:0
+ const from=s.b[a],to=s.b[j],cap=s.caps[j]||'.',join=top(to)||cap
+ const limit=Math.min(from.length,x.h-to.length)
+ if(!limit||cap==='-'||!int(take,0,limit))return 0
+ if(take)return join==='.'||from.at(-take)===join?take:0
+ if(join==='.')return limit
+ let n=0
+ while(n<limit&&from.at(-n-1)===join)n++
+ if(n)return n
+ for(let k=2;k<=limit;k++)if(from.at(-k)===join)return k
+ return 0
 }
-function step(x,s,a,j){
- let n=legal(x,s,a,j);if(!n)return null
- let b=s.b.slice(),t=s.t.slice(),{i,done}=s,moves=s.moves+1
- const moved=b[a].slice(-n);b[j]+=moved;b[a]=b[a].slice(0,-n)
+function step(x,s,a,j,take=0){
+ const n=legal(x,s,a,j,take);if(!n)return null
+ let b=s.b.slice(),t=s.t.slice(),caps=s.caps.slice(),{i,done}=s,moves=s.moves+1
+ b[j]+=b[a].slice(-n);b[a]=b[a].slice(0,-n)
  if(b[a]&&top(b[a])>='a')b[a]=b[a].slice(0,-1)+color(top(b[a]))
  if(!b[a]&&t[a]==='O')t[a]=''
- if(b[j].length===x.h&&full(b[j])&&x.targets&&i<x.targets.length&&x.targets[i]===top(b[j])){
+ if(caps[j]&&caps[j]!=='.'&&b[j]===caps[j].repeat(x.h)){
+  caps[j]=x.targets[x.b.length+done]||(i<x.q.length?'.':'-')
   done++;b[j]=i<x.q.length?x.q[i++]:''
  }
  for(let p=0;p<t.length;p++)if(t[p]==='I'&&moves>=2||t[p]==='L'&&done>=1)t[p]=''
- return {b,t,done,moves,i}
+ return {b,t,caps,done,moves,i}
 }
 const won=(x,s)=>s.done===x.k+x.q.length&&s.i===x.q.length&&s.b.every(c=>!c)
-function key(s){return s.i+'/'+s.done+'/'+Math.min(2,s.moves)+'/'+s.b.map((v,i)=>s.t[i]+v).sort().join('/')}
+function key(s){return s.i+'/'+s.done+'/'+Math.min(2,s.moves)+'/'+s.b.map((v,i)=>(s.caps[i]||'.')+(s.t[i]||'.')+v).sort().join('/')}
 function mix(z){let n=0;for(let i=1;i<z.length;i++)n+=Number(z[i]!==z[i-1]);return n}
 function solve(x,limit=2800,start=init(x)){
- let q=[],seen=new Map(),nodes=0,seq=0
+ let q=[],seen=new Set(),nodes=0
  function add(s,g,prev,action){
-  let id=key(s);if((seen.get(id)??Infinity)<=g)return;seen.set(id,g)
-  let left=s.b.reduce((a,b)=>a+mix(b),0),open=s.b.filter(Boolean).length
-  let f=g+2.4*left+3.5*(x.q.length-s.i)+1.3*open-1.8*s.done
-  let v={s,g,prev,action,id,p:Math.round(100*f)*1e7+seq++}
+  let id=key(s);if(seen.has(id))return;seen.add(id)
+  let p=g-45*s.done
+  s.b.forEach((v,i)=>{if(v)p+=6+12*mix(v)+(v[0]===s.caps[i]?0:13)+(s.t[i]==='O'?10:0)})
+  let v={s,g,prev,action,p}
   let i=q.length;q.push(v);while(i){let j=(i-1)>>1;if(q[j].p<=v.p)break;q[i]=q[j];i=j}q[i]=v
  }
  function pop(){let first=q[0],v=q.pop();if(q.length){let i=0;while(2*i+1<q.length){let j=2*i+1;if(j+1<q.length&&q[j+1].p<q[j].p)j++;if(q[j].p>=v.p)break;q[i]=q[j];i=j}q[i]=v}return first}
  add(start,0,null,null)
  while(q.length){
-  let u=pop(),s=u.s;if(seen.get(u.id)!==u.g)continue
+  let u=pop(),s=u.s
   if(won(x,s)){let path=[];while(u.prev){path.push(u.action);u=u.prev}return {path:path.reverse(),nodes,status:'ok'}}
   if(++nodes>limit)return {status:'budget'}
-  let sources=new Set
-  for(let i=0;i<s.b.length;i++){
-   let src=s.b[i],code=s.t[i]+src;if(!src||sources.has(code))continue;sources.add(code)
-   let dest=new Set
-   for(let j=0;j<s.b.length;j++){
-    if(j===i||s.t[j]||dest.has(s.b[j]))continue;dest.add(s.b[j])
-    let n=legal(x,s,i,j);if(!n)continue
-    if(!s.b[j]&&n===src.length&&!s.t[i]&&!s.t.includes('I'))continue
-    add(step(x,s,i,j),u.g+1,u,[i,j,n])
+  for(let i=0;i<s.b.length;i++)for(let j=0;j<s.b.length;j++){
+   for(let n=Math.min(s.b[i].length,x.h-s.b[j].length);n>0;n--){
+    let next=step(x,s,i,j,n)
+    if(next)add(next,u.g+1,u,[i,j,n])
    }
   }
  }
@@ -105,7 +108,7 @@ function solve(x,limit=2800,start=init(x)){
 function replay(x){
  validate(x);let s=init(x)
  ok(Array.isArray(x.path)&&x.path.length>0&&x.path.length<=500,'缺少解法或路径太长')
- for(let [a,b,n] of x.path){ok(legal(x,s,a,b)===n&&n>0,'非法解法，第 '+(s.moves+1)+' 步');s=step(x,s,a,b)}
+ for(let [a,b,n] of x.path){ok(legal(x,s,a,b,n)===n&&n>0,'非法解法，第 '+(s.moves+1)+' 步');s=step(x,s,a,b,n)}
  ok(won(x,s),'未达成全部收集目标');return true
 }
 function describe(x,path,nodes){
@@ -132,7 +135,9 @@ function make(r,o={}){
  }
  if(kind==='hybrid')kind=['ice','lock','out'][r(3)]
  if(kind==='lock')t[k]='L';if(kind==='ice')t[k]='I';if(kind==='out')t[r(k)]='O'
- return {k,h,b,q,t}
+ const targets=colors.slice()
+ for(const c of colors)for(let count=q.join('').split(c).length-1;count>=h;count-=h)targets.push(c)
+ return {k,h,b,q,t,targets}
 }
 function target(n,total,c){
  let r=c.rhythm,z=r.start+(r.end-r.start)*(n-1)/Math.max(1,total-1)
@@ -209,7 +214,7 @@ function settle(c,p,n,result){
  return z
 }
 function session(x,p){return {s:init(x),wallet:cp(p),history:[],used:{undo:0,hint:0,extra:0,reveal:0},assisted:false}}
-function play(x,u,a,b){let v=step(x,u.s,a,b);if(!v)return false;u.history.push(u.s);u.s=v;return true}
+function play(x,u,a,b,take=0){let v=step(x,u.s,a,b,take);if(!v)return false;u.history.push(u.s);u.s=v;return true}
 function quote(c,u,n,k){
  let t=c.props[k],w=u.wallet
  if(n<t.unlock)return '第 '+t.unlock+' 关开放'
@@ -229,7 +234,7 @@ function use(c,u,n,x,k){
   ok(r.path?.length,r.status==='budget'?'提示搜索达到上限，未扣费':'该局面没有找到出路，未扣费')
   let [a,b,num]=r.path[0];msg='提示：第 '+(a+1)+' 列 → 第 '+(b+1)+' 列，共 '+num+' 块'
  }
- if(k==='extra'){u.s=cp(u.s);u.s.b.push('');u.s.t.push('');u.history=[];msg='已在右侧新增空列，撤回历史从这里重记'}
+ if(k==='extra'){u.s=cp(u.s);u.s.b.push('');u.s.t.push('');u.s.caps.push('.');u.history=[];msg='已在右侧新增空列，撤回历史从这里重记'}
  if(k==='reveal'){
   let i=u.s.b.findIndex(s=>/[a-h]/.test(s)),s=u.s.b[i],j=s.search(/[a-h](?!.*[a-h])/)
   u.s=cp(u.s);u.s.b[i]=s.slice(0,j)+color(s[j])+s.slice(j+1);u.history=[];msg='已翻开第 '+(i+1)+' 列最靠上的暗块'

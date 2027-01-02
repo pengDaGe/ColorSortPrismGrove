@@ -22,49 +22,67 @@ namespace Garden
         void Icon(Rect r,string name,Action action){
             Face(r,Cream);ui.ImageAt(name,R(r.x+9,r.y+9,r.width-18,r.height-18),Pine);buttons.Add((r,action));
         }
-        void Paint()
+        void Paint(){
+            renderBoard=flying?undoView:null;
+            try{PaintFrame();}
+            finally{renderBoard=null;}
+        }
+        void PaintFrame()
         {
             dirty=false;ui.Begin();buttons.Clear();
             var f=ui.Full;
             Box(f,Pine);
-            float bgHeight=H+Mathf.Max(0,-f.y)+Mathf.Max(0,f.yMax-H);
-            float w=Mathf.Max(435,bgHeight*420/900);
-            Art("Garden",R(195-w/2,f.y,w,bgHeight));
-            if(session!=null && (sheet==Sheet.Garden||sheet==Sheet.Album||sheet==Sheet.End)){
+            if(sheet==Sheet.End)Finale();
+            else if(HomeVisible||GardenBehindSettings){
                 Gallery();
+                if(SettingsOverlay){buttons.Clear();Modal();}
             }else{
-                if(session!=null){Header();DrawBoard();Toolbar();}
+                GardenBackground(f,PlayingGarden,false);
+                if(session!=null){ui.PlayType=true;Header();DrawPrompt();DrawBoard();Toolbar();ui.PlayType=false;}
                 if(flying){DrawFlight();if(Paying)DrawCoins();}
                 else if(sheet!=Sheet.Play){buttons.Clear();Modal();}
             }
+            if(transitioning)DrawTransition();
+            if(entering&&ChallengeLevel)DrawChallenge();
             ui.End();
         }
         void Header()
         {
-            Icon(R(16,13,44,44),"pause",()=>sheet=Sheet.Pause);
-            Face(R(278,16,98,36),Pine);
+            var pause=R(15,9,50,50);
+            float push=pressed!=null&&pressedRect==pause&&pause.Contains(pointer)?2:0;
+            Art("PlayPause",R(pause.x+push,pause.y+push,50-2*push,50-2*push));
+            buttons.Add((pause,PauseGame));
             DrawWallet();
-            Text("P R I S M   G R O V E",R(85,6,190,20),12,Pine);
-            Text("Level "+S.stage,R(77,21,206,40),31,Pine);
-            var peak=S.stage%session.Rules.rhythm.period==0;
-            Face(R(13,76,364,108),Cream);
-            int shown=B.done-(DelayedCollection?1:0);
-            Text(peak?"CHALLENGE":"COLLECT",R(22,82,140,24),13,peak?Wood:Muted);
-            Text(shown+" / "+(L.k+L.q.Length)+" sets",R(210,82,155,24),18,Pine);
-            int target=L.k+L.q.Length;
-            string colors=B.Collection(L);
-            for(int j=0;j<target;j++){
-                var pane=CollectionSlot(j);
-                Box(pane,new Color32(165,191,182,255));
-                Box(R(pane.x+2,pane.y+2,pane.width-4,pane.height-4),new Color32(229,239,230,255));
-                if(j<shown && j<colors.Length) ui.ImageAt(Tile(colors[j]),R(pane.x+2,pane.y+2,pane.width-4,pane.height-4),Color.white);
+            string level="Level "+S.stage;
+            int size=S.stage>=1000?23:26;
+            Text(level,R(115,10,160,49),size,Color.white);
+            if(PlayingGarden%5==4||PlayingGarden/5==7){
+                Art("PlayTray",R(121,11,148,47));
             }
-            Text(B.moves+" MOVES",R(120,156,150,23),12,Muted);
+            Text(level,R(115,8,160,49),size,GardenInk[PlayingGarden%5]);
+            int shown=B.done-(DelayedCollection?1:0);
+            string colors=B.Collection(L);
+            float width=TrayColumns*(TraySide+5)+21;
+            Art("PlayTray",R(195-width/2,TrayTop,width,TrayHeight));
+            for(int j=0;j<TrayCount;j++){
+                var pane=CollectionSlot(j);
+                Art("PlaySlot",pane);
+                if(j<shown&&j<colors.Length)Art(Tile(colors[j]),Center(pane.center,pane.width-2));
+            }
         }
+        const float TrayTop=72;
+        Rect PromptCard=>R(16,TrayTop+TrayHeight+10,358,59);
+        Rect SkipArea=>R(307,PromptCard.y+4,59,47);
+        float DockTop=>H-109;
+        int TrayCount=>L.k+L.q.Length;
+        int TrayColumns=>TrayCount<=9?TrayCount:(TrayCount+1)/2;
+        float TraySide=>Mathf.Min(TrayCount>9?29:44,342f/TrayColumns-5);
+        float TrayHeight=>(TrayCount>9?2*TraySide+5:TraySide)+24;
         Rect CollectionSlot(int j){
-            int count=L.k+L.q.Length, perRow=Math.Min(9,count);
-            float side=Mathf.Min(count>9?23:34,328f/perRow-3);
-            return R(195-perRow*(side+4)/2+(j%perRow)*(side+4),109+(j/perRow)*(side+3),side,side);
+            int row=j/TrayColumns;
+            int count=Mathf.Min(TrayColumns,TrayCount-row*TrayColumns);
+            float pitch=TraySide+5;
+            return R(195+(j%TrayColumns-(count-1)*.5f)*pitch-TraySide/2,TrayTop+10+row*pitch,TraySide,TraySide);
         }
         void Mini(string row,float x,float y,float d){
             for(int k=0;k<row.Length;k++)
@@ -110,11 +128,12 @@ namespace Garden
             slab.yMax=Slot(col,L.h-1).yMax;
             return slab;
         }
-        void DrawIce(int col,bool breaking){
+        void DrawIce(int col,bool breaking,float growth){
             Rect slab=ColumnBounds(col);
+            slab.height*=growth;
             float age=breaking?Age-CrackStart:-1;
             ui.Ice(slab,L.h,age);
-            float opacity=1-Mathf.SmoothStep(0,1,age/.09f);
+            float opacity=(1-Mathf.SmoothStep(0,1,age/.09f))*Mathf.SmoothStep(0,1,(growth-.7f)/.3f);
             if(opacity<=0)return;
             float h=Mathf.Min(23,slab.width*.49f);
             Rect badge=R(slab.x+1,slab.center.y-h/2,slab.width-2,h);
@@ -147,7 +166,10 @@ namespace Garden
         void DrawBoard()
         {
             int count=B.b.Length;
-            float top=199,bottom=H-187,room=bottom-top;
+            float bottom=DockTop-10;
+            float baseTop=PromptCard.yMax+18;
+            float top=baseTop+Mathf.Max(0,bottom-baseTop-82-L.h*Mathf.Min(72,360f/L.b.Length-6))*.35f;
+            float room=bottom-top;
             int visible=VisibleBefore(count);
             bool fit=L.q.Length>0||count>L.b.Length;
             // Keep slot spacing stable on ordinary collections. Extra fits the live columns.
@@ -170,8 +192,7 @@ namespace Garden
             float height=tileHeight*L.h+11;
             float y=top+44;
             firstRow=y+tileHeight/2+6;
-            Box(R(7,top+25,376,12),new Color32(81,132,118,255));
-            Box(R(9,top+26,372,3),new Color32(194,227,210,255));
+            Art("PlayRail",R(4,top+25,382,18));
             for(int col=0;col<count;col++){
                 float x=ColumnLeft(col);
                 if(Adding){
@@ -185,11 +206,13 @@ namespace Garden
                 if(target=='-'&&!brokenColumn)continue;
                 bool active=selected==col;
                 bool drop=dragging?B.Amount(L,selected,col,dragCount)>0:hintTarget==col;
-                bool teach=guide==0&&!HintVisible&&col==3;
                 bool hover=dragging&&Column(pointer)==col&&drop;
                 if(col==highlightedColumn)DrawSelection(x+columnWidth/2,top+37,y+height+10);
                 var tint=RopeColor(brokenColumn?flightTiles[0]:target);
                 float line=brokenColumn?1-Mathf.SmoothStep(0,1,(Age-.31f)/.24f):1;
+                float time=entering?ColumnTime(col,visible):1;
+                float growth=entering?EaseHint(time,.27f,.34f):1;
+                line*=growth;
                 bool opening=OpeningGate(col);
                 if(B.t[col]=="L")line=0;
                 if(opening)line=Mathf.SmoothStep(0,1,(Age-UnlockStart-.205f)/.32f);
@@ -201,21 +224,11 @@ namespace Garden
                 }
                 var cap=R(x+5,top-2,columnWidth-10,28);
                 int held=active?HeldCount():0;
-                if(!brokenColumn) {
-                    Box(cap,hover?Gold:Cream);
-                    // The cap is the collection requirement for this column,
-                    // not the current bottom glass or the initial board color.
-
-                    if(target!='.'){
-                        Art(Tile(target),R(cap.center.x-13,cap.y+1,26,26));
-                    }else{
-                        Box(R(cap.center.x-13,cap.y+1,26,26),new Color32(181,210,199,255));
-                        Box(R(cap.center.x-10,cap.y+4,20,20),new Color32(232,244,235,255));
-                    }
-                }
+                if(!brokenColumn)DrawColumnHead(cap,target,hover,time);
                 if(brokenColumn&&Age>.5f)continue;
                 for(int row=0;row<L.h&&!brokenColumn;row++){
                     Rect slot=Slot(col,row);
+                    if(revealing&&col==mistColumn&&row==mistRow)continue;
                     if(flying && col==flyTo && !Incoming(col) && !S.reducedMotion && (collecting || row>=targetHeight))continue;
                     if(row>=B.b[col].Length || (dragging&&active&&row>=B.b[col].Length-held)){
                         continue;
@@ -223,16 +236,21 @@ namespace Garden
                     var c=B.b[col][row];
                     if(HintVisible&&active&&row>=B.b[col].Length-held)
                         Box(Center(slot.center,slot.width+4),Gold);
-                    Art(Tile(c),slot);
+                    if(entering){
+                        float alpha=Mathf.SmoothStep(0,1,(time-row*.024f)/.13f);
+                        ui.ImageAt(Tile(c),ArrivingTile(slot,time,row),new Color(1,1,1,alpha));
+                    }else Art(Tile(c),slot);
                 }
                 string tag=B.t[col];
                 bool breaking=flying&&!S.reducedMotion&&thawing!=null&&thawing[col]=="I"&&Age<CrackEnd;
-                if(tag=="I"||breaking)DrawIce(col,breaking);
-                else if(tag=="L"||opening)ui.Gate(ColumnBounds(col),opening?Age-UnlockStart:-1);
-                else if(tag!=""){
-                    Box(R(x+2,y-25,columnWidth-4,21),Pine);
-                    Text("OUT",R(x,y-25,columnWidth,21),11,Cream);
-                }else if(teach&&!dragging)ui.ImageAt("down",R(x+columnWidth/2-10,y+height-4,20,20),Wood);
+                if(growth<.002f)continue;
+                if(tag=="I"||breaking)DrawIce(col,breaking,growth);
+                else if(tag=="L"||opening){
+                    var gate=ColumnBounds(col);gate.x+=gate.width*(1-growth)/2;gate.size*=growth;
+                    ui.Gate(gate,opening?Age-UnlockStart:-1);
+                }
+                else if(tag=="O"||(flying&&releasingOut&&col==flyFrom))
+                    DrawOutlet(col,growth,tag!="O");
             }
             if(maxShift>0){
                 var left=R(10,top,44,44);var right=R(336,top,44,44);
@@ -242,71 +260,46 @@ namespace Garden
             if(dragging&&Source(selected))DrawHeld();
             else if(HintVisible)DrawHint();
         }
+        void DrawPrompt()
+        {
+            var card=PromptCard;
+            float y=card.y;
+            if(ShowCombo){Art("PlayTray",card);ComboBanner(card);}
+            else if(shortTool>=0)BalanceNotice(card);
+            else{
+                Art("PlayTray",card);
+                string value=message??(guide>=0?Lessons[guide]:"Drag a piece to move it and all pieces below it.");
+                Text(value,R(26,y,guide>=0?275:338,54),15,Pine);
+                if(guide>=0){
+                    var r=SkipArea;Art("PlaySkip",R(309,y+10,55,35));Text("Skip",r,14,Color.white);
+                    buttons.Add((r,()=>{DismissGuide();message=null;}));
+                }
+            }
+        }
         void Toolbar()
         {
-            float y=H-177;
-            var card=R(16,y,358,59);
-            Face(card,Cream);
-            string value=message??(guide>=0?Lessons[guide]:"Drag a piece to move it and all pieces below it.");
-            Text(value,R(26,y+2,guide>=0?294:338,54),15,Pine);
-            if(guide>=0){
-                var r=R(322,y+6,48,46);Text("Skip",r,13,Sea);
-                buttons.Add((r,()=>{DismissGuide();message=null;}));
-            }
-            Box(R(7,H-104,376,100),new Color32(13,74,67,241));
-            for(int k=0;k<4;k++){
-                var tool=(Tool)k;
-                string reason=session.Restriction(tool);
-                var r=R(15+73*k,H-96,66,82);
-                Face(r,reason==null?Cream:new Color32(187,209,192,255));
-                ui.ImageAt(ToolIcons[k],R(r.x+17,r.y+4,32,32),reason==null?Sea:Muted);
-                Text(ToolNames[k],R(r.x,r.y+35,66,20),14,Pine);
-                string caption=reason??(S.inventory[k]>0?"x "+S.inventory[k]:session.Price(tool).price+" coins");
-                Text(caption,R(r.x,r.y+54,66,24),reason==null?12:11,reason==null?Wood:Muted);
-                buttons.Add((r,()=>AskTool(tool)));
-            }
-            var restart=R(309,H-96,66,82);
-            Face(restart,Gold);ui.ImageAt("reset",R(326,H-84,32,32),Wood);
-            Text("Restart",R(309,H-48,66,20),13,Wood);buttons.Add((restart,()=>sheet=Sheet.Restart));
+            Art("PlayDock",R(3,DockTop,384,108));
+            DrawToolKeys();
         }
         void Modal()
         {
+            if(SettingsOverlay){DrawPreferences();return;}
+            if(sheet==Sheet.Pause){PausePanel();return;}
             if(sheet==Sheet.Win){Victory();return;}
+            if(sheet==Sheet.Dead){RetryPage();return;}
             Box(ui.Full,new Color(.02f,.14f,.14f,.68f));
+            if(sheet==Sheet.Purchase){SpendPanel();return;}
             float y=H/2-195;
             Face(R(29,y,332,390),Cream);
             string title="",text="";
             float x=54;
             void Row(int row,string name,Action fn,bool pale=false)=>Button(R(x,y+155+row*55,282,45),name,fn,pale);
             switch(sheet){
-                case Sheet.Dead:
-                    title="No moves left";
-                    text="Try a tool or restart for free.\nUsed tools won't be returned.";
-                    Row(0,"Restart for free",()=>sheet=Sheet.Restart);
-                    foreach(var t in new[]{Tool.Undo,Tool.Extra}){
-                        string why=session.Restriction(t);
-                        if(why==null)Row(t==Tool.Undo?1:2,ToolNames[(int)t]+(S.inventory[(int)t]>0?"  x "+S.inventory[(int)t]:"  "+session.Price(t).price+" coins"),()=>AskTool(t),true);
-                    }
-                    Row(3,"Garden",OpenGarden,true);break;
                 case Sheet.Restart:
                     title="Restart level?";
                     text="Your moves will be reset.\nUsed tools won't be returned.";
-                    Row(1,"Keep playing",ResetView);
-                    Row(2,"Restart for free",()=>{session.Restart();ResetView();},true);break;
-                case Sheet.Purchase:
-                    title="Use "+ToolNames[(int)purchase]+"?";
-                    text="Spend "+session.Price(purchase).price+" coins?\nBalance: "+S.coins+" coins";
-                    Row(1,"Spend coins",()=>{sheet=previous;ApplyTool(purchase);});
-                    Row(2,"Cancel",()=>sheet=previous,true);break;
-                case Sheet.Pause:
-                    title="Paused";text="Progress is saved on this device.\nDeleting the app removes your save.";
-                    Row(0,"Resume",ResetView);
-                    Row(1,"Settings",OpenSettings,true);
-                    Row(2,"Back to garden",OpenGarden,true);
-                    Row(3,"Privacy",()=>{privacyBack=sheet;sheet=Sheet.Privacy;},true);break;
-                case Sheet.Settings:SettingsPanel(y);return;
-                case Sheet.Privacy:
-                    PrivacyPanel(y);return;
+                    Row(1,previous==Sheet.Pause?"Back":"Keep playing",()=>{if(previous==Sheet.Pause)sheet=Sheet.Pause;else ResetView();});
+                    Row(2,"Restart for free",()=>{session.Restart();EnterLevel();},true);break;
                 case Sheet.Supply:
                     title="Refill queue";text="Each set brings in one stack.\nRead bottom to top from left to right.";
                     for(int j=B.i;j<L.q.Length;j++){

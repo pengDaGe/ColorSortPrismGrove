@@ -5,10 +5,12 @@ namespace Garden
     public sealed partial class GrovePlay
     {
         float hintStart;
+        int hintTake;
         const float HintCycle=2.9f;
         bool HintVisible=>hintTarget>=0&&selected>=0&&sheet==Sheet.Play&&!dragging&&!flying;
         float HintTime=>S.reducedMotion?.55f:Mathf.Repeat(Time.unscaledTime-hintStart,HintCycle);
-        void ShowHint(int from,int to){
+        void ShowHint(int from,int to,int take){
+            hintTake=take;
             selected=from;hintTarget=to;hintStart=Time.unscaledTime;
             message=S.reducedMotion?"Drag the gold pieces to the green stack.":"Follow the hand to the green stack.";
             dirty=true;

@@ -13,6 +13,7 @@ namespace Garden
             var result=new Dictionary<string,List<int[]>>();
             foreach(string row in File.ReadLines(Path.Combine(Application.dataPath,"../../Tests/paths.tsv"))){
                 var pair=row.Split('\t');
+                if(pair[1]=="EXHAUSTED")continue;
                 var moves=new List<int[]>();
                 foreach(string step in pair[1].Split(' '))moves.Add(Array.ConvertAll(step.Split(','),int.Parse));
                 result.Add(pair[0],moves);
@@ -28,7 +29,7 @@ namespace Garden
             var save=new SaveStore(file);
             var game=new GroveSession(c,save);
             Require(!game.Move(0,0)&&!game.Move(0,1)&&game.State.board.moves==0,"reject");
-            Require(game.Move(0,3)&&game.State.board.b[0]=="21"&&game.State.board.b[3]=="00","opening");
+            Require(game.Move(0,3,2)&&game.State.board.b[0]=="21"&&game.State.board.b[3]=="00","opening");
             var reloaded=new GroveSession(c,save);
             Require(reloaded.State.board.b[3]=="00","reload");
             File.WriteAllText(file,"{");
@@ -41,7 +42,7 @@ namespace Garden
             for(int i=1;i<=game.Total;i++){
                 var path=paths[game.Current.id];
                 foreach(var step in path){
-                    Require(game.Move(step[0],step[1]),"invalid move "+i);
+                    Require(game.Move(step[0],step[1],step[2]),"invalid move "+i);
                     n++;
                 }
                 Require(game.State.settled && !game.Restart()&&!game.Move(0,1),"result guard");
@@ -61,8 +62,12 @@ namespace Garden
                 var path=paths[game.Current.id];
                 if(j==12){
                     Require(game.State.actual==1,"standard 12");
-                    for(int z=0;z<3;z++)Require(game.Move(path[z][0],path[z][1]),"refill");
-                    Require(game.State.board.b[4]=="011"&&game.State.board.i==1&&game.State.board.t[3]=="","refill content");
+                    int dest=-1;
+                    foreach(var step in path){
+                        Require(game.Move(step[0],step[1],step[2]),"refill");
+                        if(game.State.board.i>0){dest=step[1];break;}
+                    }
+                    Require(dest>=0&&game.State.board.b[dest]==game.Current.q[0]&&game.State.board.i==1&&game.State.board.t[3]=="","refill content");
                     game=new GroveSession(c,save);
                     Require(game.Use(Tool.Undo,game.State)&&game.State.board.i==0&&game.State.board.done==0,"undo refill");
                     Require(game.Use(Tool.Extra,game.State)&&!game.Use(Tool.Extra,game.State),"extra cap");
@@ -73,9 +78,9 @@ namespace Garden
                 if(j==4 || j==7 || j==10){
                     var hint=HintSearch.Find(game.Current,game.State.board);
                     var old=game.State;
-                    Require(game.Use(Tool.Hint,old,hint.from,hint.to)&&!game.Use(Tool.Hint,old,hint.from,hint.to),"hint stale");
+                    Require(game.Use(Tool.Hint,old,hint.from,hint.to,hint.take)&&!game.Use(Tool.Hint,old,hint.from,hint.to,hint.take),"hint stale");
                 }
-                foreach(var step in path)Require(game.Move(step[0],step[1]),"early path");
+                foreach(var step in path)Require(game.Move(step[0],step[1],step[2]),"early path");
                 var coins=game.State.coins;
                 game=new GroveSession(c,save);
                 Require(game.State.settled&&game.State.coins==coins&&game.Continue(j),"reward resume");

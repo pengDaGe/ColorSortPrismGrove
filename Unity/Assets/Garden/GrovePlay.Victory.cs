@@ -12,6 +12,20 @@ namespace Garden
             float u=Mathf.Clamp01((t-delay)/.34f)-1;
             return Mathf.Max(0,1+u*u*(2.35f*u+1.35f));
         }
+        void ResultStat(float t,float y,int i,string name,string value,bool coin=false){
+            float p=Pop(t,.28f+i*.06f);
+            if(p<.02f)return;
+            float x=34+111*i,top=y+22*(1-p);
+            Color blue=Sky;blue.a=Mathf.Min(1,p);
+            Color white=Color.white;white.a=blue.a;
+            Color ink=Pine;ink.a=blue.a;
+            Box(R(x,top+4,100,84),new Color(.02f,.32f,.63f,blue.a));
+            Box(R(x,top,100,84),blue);
+            Box(R(x+3,top+29,94,52),white);
+            Text(name,R(x,top,100,30),16,white);
+            Text(value,R(x+(coin?13:0),top+29,100,52),24,ink);
+            if(coin)ui.ImageAt("coin",R(x+15,top+42,26,26),white);
+        }
         void Victory(){
             float t=VictoryAge,y=(H-618)/2;
             Box(ui.Full,new Color(.016f,.066f,.089f,.85f*Mathf.SmoothStep(0,1,t/.22f)));
@@ -29,7 +43,9 @@ namespace Garden
             float hero=Pop(t,.04f);
             if(hero>.01f){
                 float bob=t<4?3*Mathf.Sin(t*4)*(1-Mathf.SmoothStep(0,1,t-3)):0;
-                Art("Victory",R(195-184*hero,y+118-111*hero+bob,368*hero,222*hero));
+                var frame=R(195-184*hero,y+118-111*hero+bob,368*hero,222*hero);
+                Art("Victory",frame);
+                GrowGarden(frame,(S.stage-1)/25,Lit((S.stage-1)/25),t,false);
                 for(int i=0;i<10;i++){
                     float a=i*2.4f;
                     float d=hero*(10+7*Mathf.Sin(Mathf.Min(t,4)*5+i));
@@ -38,34 +54,24 @@ namespace Garden
             }
             float title=Pop(t,.17f);
             if(title>.01f)Art("ClearTitle",R(195-159*title,y+226-35*title,318*title,70*title));
-            void Stat(int i,string name,string value){
-                float p=Pop(t,.28f+i*.06f);
-                if(p<.02f)return;
-                float x=34+111*i,top=y+293+22*(1-p);
-                Color blue=Sky;blue.a=Mathf.Min(1,p);
-                Color white=Color.white;white.a=blue.a;
-                Color ink=Pine;ink.a=blue.a;
-                Box(R(x,top+4,100,84),new Color(.02f,.32f,.63f,blue.a));
-                Box(R(x,top,100,84),blue);
-                Box(R(x+3,top+29,94,52),white);
-                Text(name,R(x,top,100,30),16,white);
-                Text(value,R(x+(i==1?13:0),top+29,100,52),24,ink);
-                if(i==1)ui.ImageAt("coin",R(x+15,top+42,26,26),white);
-            }
-            Stat(0,"Moves",B.moves.ToString());
-            Stat(1,"Coins","+"+S.reward);
-            Stat(2,"Streak",S.streak.ToString());
+            ResultStat(t,y+293,0,"Moves",B.moves.ToString());
+            ResultStat(t,y+293,1,"Coins","+"+S.reward,true);
+            ResultStat(t,y+293,2,"Streak",S.streak.ToString());
             int garden=(S.stage-1)/25,lit=Lit(garden);
             float reveal=EaseHint(t,.45f,.32f);
             if(reveal>0){
                 Color white=new Color(1,1,1,reveal);
-                Text(GardenName(garden),R(15,y+403,360,33),22,white);
-                float fill=EaseHint(t,.75f,.38f);
-                Box(R(42,y+451,274,23),new Color(0,.04f,.08f,.65f*reveal));
-                float length=264*(lit-1+fill)/25f;
-                if(length>0)Box(R(47,y+456,length,13),new Color(1,.75f,.19f,reveal));
-                ui.ImageAt("Vista"+garden%5,R(303,y+433,55,55),white);
-                Text(lit==25?"Garden complete!":lit+" / 25 panes lit",R(20,y+482,350,25),15,white);
+                Text(GardenName(garden),R(145,y+403,228,33),GardenName(garden).Length>20?16:19,white);
+                float fill=EaseHint(t,.56f,.31f);
+                Box(R(155,y+450,205,21),new Color(0,.04f,.08f,.65f*reveal));
+                float length=195*(lit-1+fill)/25f;
+                if(length>0)Box(R(160,y+455,length,11),new Color(1,.75f,.19f,reveal));
+                if(!ChapterWon||t<ChapterStart)LightWindow(R(33,y+397,112,112),garden,lit,t,reveal);
+                Text(lit==25?"Garden complete!":lit+" / 25 panes lit",R(143,y+480,230,25),15,white);
+            }
+            if(ChapterWon){
+                if(t>=ChapterStart)ChapterCelebration(garden,y,t-ChapterStart);
+                return;
             }
             float enter=Pop(t,.56f);
             if(enter<.03f)return;

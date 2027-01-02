@@ -37,6 +37,16 @@ namespace Garden
             var scene=EditorSceneManager.OpenScene(Scene);
             scene.GetRootGameObjects()[0].GetComponent<GrovePlay>().CheckCarry();
         }
+        [MenuItem("Garden/Verify undo")]
+        public static void CheckUndo(){
+            var scene=EditorSceneManager.OpenScene(Scene);
+            scene.GetRootGameObjects()[0].GetComponent<GrovePlay>().CheckUndo(SessionChecks.Solutions());
+        }
+        [MenuItem("Garden/Verify garden growth")]
+        public static void CheckGrowth(){
+            var scene=EditorSceneManager.OpenScene(Scene);
+            scene.GetRootGameObjects()[0].GetComponent<GrovePlay>().CheckGrowth();
+        }
         public static void Check(){
             MakeScene();
             SessionChecks.Run();

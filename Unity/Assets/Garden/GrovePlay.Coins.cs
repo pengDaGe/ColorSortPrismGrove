@@ -27,13 +27,16 @@ namespace Garden
                     pulse=Mathf.Max(pulse,Mathf.Sin(t*Mathf.PI)*(1-t));
                 }
             }
-            Art("coin",Center(Wallet,29+8*pulse));
-            Text(WalletValue.ToString(),R(310,16,62,36),17,Cream);
+            float u=shortTool<0?1:Mathf.Clamp01(WarningAge/.42f);
+            float offset=S.reducedMotion?0:7*Mathf.Sin(u*6*Mathf.PI)*(1-u)*(1-u);
+            ui.ImageAt("HomeMoney",R(279+offset,14,99,42),shortTool<0?Color.white:Color.Lerp(Coral,Color.white,Mathf.SmoothStep(0,1,(WarningAge-.55f)/.4f)));
+            Art("coin",Center(Wallet+Vector2.right*offset,29+8*pulse));
+            Text(WalletValue.ToString(),R(310+offset,16,62,36),17,Pine);
         }
         void DrawCoins(){
             float elapsed=Age-CoinStart;
             if(elapsed<0)return;
-            Vector2 origin=new Vector2(195,176);
+            Vector2 origin=new Vector2(195,TrayTop+TrayHeight);
             for(int i=0;i<CoinCount;i++){
                 float t=(elapsed-i*CoinSpacing)/CoinFlight;
                 if(t<=0||t>=1)continue;

@@ -10,8 +10,10 @@ namespace Garden {
 [Serializable] public class Level { public string id; public int k,h; public string[] b,q,t,targets; public float score; }
 [Serializable] public class Board {
  public string[] b,t;
- public int moves,done,i;
+ public int moves,done,i,combo;
  public string collected="";
+ // Only undo snapshots carry a compact, optional visual trace.
+ public int[] returnTrace;
  // Reconstruct the collected colors for saves written before collection visuals.
  public string Collection(Level l){
   if(collected!=null&&collected.Length==done)return collected;
@@ -100,6 +102,7 @@ namespace Garden {
   b[from]=s;
   if(s.Length==0&&t[from]=="O")t[from]="";
   if(c>='0'&&c<='7'&&d.Length==l.h&&d==new string(c,l.h)){
+   combo++;
    AdvanceCap(l,to,done,false);
    // The pre-move board includes the completed target; calculate from its final state.
    string prior=collected;
@@ -107,7 +110,7 @@ namespace Garden {
    done++;d=i<l.q.Length?l.q[i++]:"";
    b[to]=d;
    collected=prior!=null&&prior.Length==done-1?prior+c:Collection(l);
-  }
+  }else combo=0;
   b[to]=d;
   for(int j=0;j<t.Length;j++)if((t[j]=="I"&&moves>=2)||(t[j]=="L"&&done>0))t[j]="";
   return n;
